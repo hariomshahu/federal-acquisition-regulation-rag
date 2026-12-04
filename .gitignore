@@ -2,3 +2,4 @@
 data/gold/cache/
 data/chunks/*.jsonl
 data/runs/
+data/embeddings/

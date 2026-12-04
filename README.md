@@ -241,7 +241,7 @@ Three constants at the top of the script. None is tuned. That can wait until one
 
 | Setting | Value | Where it comes from |
 | --- | --- | --- |
-| `MAX_WORDS` | 300 | About 400 tokens at 1.3 tokens per word, so a chunk plus its header should fit a 512-token embedding model. The 1.3 is a guess. Check with the real tokenizer once a model is picked. |
+| `MAX_WORDS` | 300 | About 400 tokens at 1.3 tokens per word, so a chunk plus its header should fit a 512-token embedding model. The 1.3 was a guess. Measured later it is 1.33 to 1.49, depending on the model, and the models that were run take 2,048 tokens or more (see "Dense and hybrid"). |
 | `MERGE_WORDS` | 200 | About four `paragraph` chunks of median size. |
 | `LEAD_IN_WORDS` | 80 | A lead-in is repeated in every piece below it, so it has to stay small. 80 is about a quarter of a full chunk. |
 
@@ -428,3 +428,168 @@ What the numbers say:
 
 - A run that holds only the chunk owning the gold block. It has to score 100% at hit@1.
 - A run of 50 random chunks. It has to stay under 5% at hit@20. It scores 0.0% to 0.5%.
+
+## Dense and hybrid
+
+I ran four hosted embedding models over the three chunk files, scored them with the same scorer as BM25, and then fused each one with BM25. I wanted two answers out of this: which chunk strategy to keep and which embedding model to use.
+
+I did not want to run an embedding model on my laptop, so all four go through the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). That gave me one endpoint and one key for all of them.
+
+### Steps
+
+```bash
+uv run search_dense.py --probe    # three texts per model: does it answer, how long are its vectors
+uv run search_dense.py            # embed the chunks and search, dev questions
+uv run fuse_runs.py               # BM25 + dense by reciprocal rank fusion
+uv run score_runs.py              # score all 36 runs
+```
+
+`search_dense.py` needs `AI_GATEWAY_API_KEY` in the environment or in `.env`, and credits on the gateway account. My first run took about 10 minutes and cost $1.30. The vectors are cached on disk, so a rerun makes no API call. If the credits run out the script stops, and the next run picks up where it left off.
+
+`--model qwen8b` runs one model and `--strategy merged` one chunk file. `score_runs.py --compare RUN OTHER` also counts the questions that only one of the two runs finds.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/embeddings/<model>/` | The vectors, and `usage.json` with the tokens and cost the API reported (not in git, 389 MB) |
+| `data/runs/dense_<model>.<strategy>.<fields>.dev.jsonl` | Dense runs, 15 files (not in git) |
+| `data/runs/hybrid_<model>.<strategy>.<fields>.dev.jsonl` | The same runs fused with BM25, 15 files (not in git) |
+| `data/eval/scores.json`, `ranks.jsonl` | Now 36 runs. The paired counts are under `comparisons`. |
+
+### Models
+
+| Short name | Model | Served by | Dimensions | $ per 1M tokens | Tokens per word | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| `voyage4l` | `voyage/voyage-4-large` | Voyage | 1,024 | 0.12 | 1.43 | $0.57 |
+| `cohere5` | `cohere/embed-v5.0-pro` | Cohere | 2,048 | 0.12 | 1.33 | $0.29 |
+| `gemini001` | `google/gemini-embedding-001` | Google | 3,072 | 0.15 | 1.48 | $0.41 |
+| `qwen8b` | `alibaba/qwen3-embedding-8b` | DeepInfra | 4,096 | 0.01 | 1.49 | $0.03 |
+
+Dimensions, tokens and cost are what the API reported back. Voyage cost about twice as much as Cohere because I also ran it without the header.
+
+- I left every model at its default vector size.
+- Questions and chunks are embedded the way each model wants: an input type for Voyage and Cohere, a task type for Gemini. Qwen has no such setting. It takes an instruction in front of the question, and I used the one from its model card.
+- I pinned each model to one host. Qwen is served by two, and I did not want vectors from two hosts mixed in one index.
+- The three chunk files share most of their chunks, so I paid for 17,263 distinct `header` + `text` inputs, not 30,255.
+- Vectors are stored as float16 to keep the cache small. The search always reads them back from disk, so a first run and a rerun write the same files.
+
+The token counts also close an open point from the chunking step. I had guessed 1.3 tokens per word when I set the 300-word limit. It is 1.33 to 1.49. The longest input with its header is 328 words, about 490 tokens at the highest rate. Gemini takes 2,048 tokens and the other three 32,000 or more, so the chunk size is fine.
+
+### Setup
+
+- Dense search is exact. I normalize the vectors and take the dot product of the question with every chunk, top 50. With under 14,000 chunks per file a vector index would not save anything yet.
+- All four models are run on `header` + `text`. Voyage is also run on `text` alone, because I wanted to know if the header matters to an embedding model as much as it did to BM25.
+- For the hybrid runs I fuse each dense run with the BM25 run of the same chunk file, using reciprocal rank fusion over the top 50 of each. A chunk gets `1 / (60 + rank)` from each run that has it. 60 is the standard constant and I did not tune it.
+
+### Results
+
+Percent of the 395 dev questions. First `paragraph` chunks with the header, where every retriever does best:
+
+| Retriever | hit@1 | hit@5 | hit@20 | MRR@20 | in 300 words | in 600 words | in 1,200 words |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BM25 | 68.6 | 91.6 | 96.2 | 78.3 | 85.1 | 93.9 | 95.4 |
+| Dense, Voyage | 84.3 | 99.0 | 100.0 | 91.2 | 94.9 | 99.2 | 99.8 |
+| Dense, Cohere | 81.5 | 98.0 | 99.8 | 88.7 | 93.4 | 98.0 | 99.2 |
+| Dense, Gemini | 80.5 | 97.5 | 99.2 | 88.1 | 92.7 | 97.5 | 99.0 |
+| Dense, Qwen | 77.2 | 96.0 | 99.0 | 85.3 | 91.4 | 95.7 | 98.5 |
+| Hybrid, Voyage | 78.2 | 97.2 | 99.5 | 87.1 | 92.4 | 98.2 | 99.5 |
+| Hybrid, Cohere | 77.0 | 96.0 | 99.0 | 85.5 | 91.1 | 96.5 | 99.0 |
+| Hybrid, Gemini | 77.0 | 95.7 | 99.5 | 85.9 | 92.7 | 97.0 | 98.7 |
+| Hybrid, Qwen | 75.2 | 96.5 | 98.7 | 84.5 | 91.4 | 97.2 | 99.2 |
+
+Hit within 600 words for each chunk strategy, header indexed:
+
+| Retriever | `paragraph` | `merged` | `section` |
+| --- | --- | --- | --- |
+| BM25 | 93.9 | 87.1 | 88.9 |
+| Dense, Voyage | 99.2 | 97.2 | 98.2 |
+| Dense, Cohere | 98.0 | 93.7 | 96.0 |
+| Dense, Gemini | 97.5 | 91.6 | 92.9 |
+| Dense, Qwen | 95.7 | 87.1 | 90.4 |
+| Dense, mean of the four | 97.6 | 92.4 | 94.4 |
+| Hybrid, Voyage | 98.2 | 95.2 | 96.2 |
+| Hybrid, Cohere | 96.5 | 92.7 | 93.9 |
+| Hybrid, Gemini | 97.0 | 92.4 | 94.4 |
+| Hybrid, Qwen | 97.2 | 90.6 | 93.4 |
+| Hybrid, mean of the four | 97.2 | 92.7 | 94.5 |
+
+Hit within 600 words by question type, `paragraph` with the header:
+
+| Retriever | `fact` | `definition` | `clause_selection` | `prescription` | `exception` | `table` |
+| --- | --- | --- | --- | --- | --- | --- |
+| BM25 | 98.0 | 85.9 | 97.4 | 92.1 | 96.8 | 75.0 |
+| Dense, Voyage | 99.5 | 100.0 | 100.0 | 94.7 | 100.0 | 100.0 |
+| Dense, Cohere | 100.0 | 96.9 | 100.0 | 89.5 | 100.0 | 91.7 |
+| Dense, Gemini | 98.0 | 98.4 | 100.0 | 92.1 | 100.0 | 91.7 |
+| Dense, Qwen | 98.0 | 96.9 | 100.0 | 86.8 | 96.8 | 79.2 |
+| Hybrid, Voyage | 99.0 | 96.9 | 100.0 | 97.4 | 96.8 | 95.8 |
+| Hybrid, Cohere | 99.5 | 93.8 | 97.4 | 89.5 | 96.8 | 87.5 |
+| Hybrid, Gemini | 99.0 | 96.9 | 97.4 | 94.7 | 96.8 | 83.3 |
+| Hybrid, Qwen | 99.0 | 95.3 | 100.0 | 92.1 | 96.8 | 91.7 |
+
+With 395 questions one point is only four questions, so I also compared runs question by question. The counts are the questions that only one of the two runs finds within 600 words. All runs are `paragraph` with the header unless the row says otherwise.
+
+| First run | Second run | Only the first | Only the second | Sign test p |
+| --- | --- | --- | --- | --- |
+| BM25 | Dense, Voyage | 2 | 23 | < 0.0001 |
+| Dense, Voyage | Dense, Cohere | 6 | 1 | 0.13 |
+| Dense, Voyage | Dense, Gemini | 7 | 0 | 0.016 |
+| Dense, Voyage | Dense, Qwen | 14 | 0 | 0.0001 |
+| Dense, Voyage | Hybrid, Voyage | 6 | 2 | 0.29 |
+| Dense, Cohere | Hybrid, Cohere | 8 | 2 | 0.11 |
+| Dense, Gemini | Hybrid, Gemini | 7 | 5 | 0.77 |
+| Dense, Qwen | Hybrid, Qwen | 3 | 9 | 0.15 |
+| Hybrid, Voyage, `paragraph` | Hybrid, Voyage, `section` | 8 | 0 | 0.008 |
+| Hybrid, Cohere, `paragraph` | Hybrid, Cohere, `section` | 11 | 1 | 0.006 |
+| Hybrid, Gemini, `paragraph` | Hybrid, Gemini, `section` | 12 | 2 | 0.013 |
+| Hybrid, Qwen, `paragraph` | Hybrid, Qwen, `section` | 16 | 1 | 0.0003 |
+| Dense, Voyage, with header | Dense, Voyage, `text` only | 5 | 1 | 0.22 |
+| Dense, Voyage | Hybrid, Qwen | 9 | 1 | 0.02 |
+
+I made 19 of these comparisons, and the rest are in `scores.json`. With that many, a p of 0.02 on its own does not prove much.
+
+Dense beat BM25 by more than I expected. Voyage ranks the passage first for 84.3% of the questions, BM25 for 68.6%. Within 600 words Voyage finds 23 questions that BM25 misses and loses 2. The 8 questions that no BM25 run could find are all found by the dense runs, 7 of them in Voyage's top 3.
+
+Between the models, Voyage is first on every metric in the first table. Cohere and Gemini are close behind and close to each other, and Qwen is last. Voyage against Qwen is 14 questions to 0, so that gap is real. Voyage against Cohere is 6 to 1, which could still be luck.
+
+The surprise was the fusion. I had assumed hybrid would beat dense, and it did not. At hit@1 the hybrid run is worse than the dense run for all four models: by 6.1 points for Voyage, 4.5 for Cohere, 3.5 for Gemini and 2.0 for Qwen. For Voyage, 48 questions lost their first place and 24 gained it (p = 0.006). Within 600 words hybrid is lower for three models and higher only for Qwen, though none of those four gaps is outside chance.
+
+This is how reciprocal rank fusion counts, not a bug. Both runs get an equal vote, and BM25 is the weaker ranker here. A chunk that both runs have anywhere in their top 50 scores higher than a chunk that only one of them has, even if that one ranks it first. So BM25 drags the strong models down, and helps Qwen a little where Qwen is weak.
+
+`paragraph` beats `section`, and `section` beats `merged`, for every model, dense and hybrid.
+
+The header matters much less to an embedding model than it did to BM25. For Voyage it adds 0.5 to 1.8 points within 600 words, and at hit@1 it goes either way. For BM25 it was worth 3.6 to 5.8 points.
+
+### Decisions
+
+For the chunk strategy I am going with `paragraph`. Within 600 words it is ahead for every model, dense and hybrid. On the hybrid runs it averages 97.2, against 94.5 for `section` and 92.7 for `merged`. Question by question, `paragraph` finds 8 to 16 questions that `section` misses and loses 0 to 2.
+
+If it had been close I would have taken `section`. A bigger chunk gives the answering model more context, and my gold set favours `paragraph`, so a small lead would not have convinced me. A lead of 2.7 points, about 11 questions, that all four models agree on is enough.
+
+I also checked that no question type falls apart under `paragraph`, the way definitions did under `merged` with BM25. None does. The weakest cells of the hybrid runs are tables and prescriptions, at 83 to 97%, and the other two strategies do no better there, apart from Gemini on tables (2 questions of 24).
+
+I would not call it a big win. For Voyage, the best model, the gap is 2.0 points with fusion and 1.0 without.
+
+The embedding model I have not decided yet, because it depends on whether BM25 stays in.
+
+On dense retrieval alone Voyage is the clear pick. It is the best run in the whole table: 99.2 within 600 words and 84.3 at hit@1. Cohere and Gemini are 1.2 and 1.7 points behind within 600 words. Qwen is 3.5 behind and loses to Voyage 14 questions to 0.
+
+Fused with BM25 the models move together. The four hybrid runs are at 98.2, 97.2, 97.0 and 96.5, which is 7 questions from first to last, and Qwen costs a twelfth of what Voyage and Cohere cost. For a hybrid system Qwen would be the sensible choice.
+
+But hybrid as it stands is the weaker system. Dense Voyage beats hybrid Qwen 9 questions to 1 within 600 words, and 84.3 against 75.2 at hit@1.
+
+So `paragraph` is settled. For the model it is Voyage if I go dense only, and Qwen if I keep BM25 fused in the way it is now. I have the vectors of both on disk, so either way I do not pay again.
+
+### How far to trust this
+
+My dev set is too easy for these models. Voyage misses 3 of 395 within 600 words and has every passage in its top 20. With that little headroom I cannot really rank the best runs, or see what a second retriever adds.
+
+The questions also suit embedding models. An LLM wrote each one while looking at the passage, as a clean paraphrase. None of the 395 mentions a section or a clause number, and that is where I expect BM25 to matter: someone typing `52.212-4`, or an exact term of art. So "fusion does not help" holds for these questions. I am not dropping BM25 because of it.
+
+What I do take from it is that an equal vote for BM25 is wrong when the dense model is this much stronger. Next I want to try a weighted fusion, or using BM25 only when the question has a number in it. For that I first need questions of that kind in the gold set.
+
+The caveats from the BM25 section still hold. Each question has one labeled passage, so a miss is not always a wrong answer. The gold set leans towards `paragraph`. And part of the header gain comes from how the questions were written.
+
+I also would not pick a model off a leaderboard. Those ranks are measured on other text. This is the only test of these four models on the FAR, and it is only 395 questions.
+

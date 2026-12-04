@@ -8,6 +8,8 @@ Score retrieval runs against the gold question set.
 
     uv run score_runs.py                  every run in data/runs/, dev questions
     uv run score_runs.py --split test     the test questions, for final numbers only
+    uv run score_runs.py --compare bm25.section.header_text hybrid_qwen8b.section.header_text
+                                          also: the questions only one of the two finds
 
 A run is what a retriever gave back: one line per question, with the chunks it
 ranked, best first.
@@ -35,6 +37,7 @@ are a lower bound.
 
 import argparse
 import json
+import math
 import random
 import sys
 from collections import defaultdict
@@ -49,6 +52,7 @@ MRR_DEPTH = 20
 # text. These count a hit only if it is within the first so many words. The
 # smallest one is the chunk limit of chunk_far.py, so the first chunk always fits.
 WORD_BUDGETS = (300, 600, 1200)
+COMPARE_BUDGET = 600   # --compare counts hits within this many words
 
 RANDOM_SEED = 202601
 RANDOM_MAX = 0.05      # a random run must stay under this at hit@20
@@ -200,9 +204,46 @@ def known_answers(chunks, questions):
             "random_run_hit@20": metrics(by_chance)["hit@20"]}
 
 
+def sign_test(a, b):
+    """Two-sided exact sign test: how likely is a split this uneven by chance?"""
+    n = a + b
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2 ** n
+    return round(min(1.0, 2 * tail), 6)
+
+
+def compare(found, first, second):
+    """The questions only one of two runs finds within the word budget.
+
+    Two runs can be a point apart because one finds four questions more, or
+    because each finds twenty the other misses. The counts tell which.
+    """
+    def hits(name):
+        return {q for q, f in found[name].items()
+                if f["words"] is not None and f["words"] <= COMPARE_BUDGET}
+
+    a, b = hits(first), hits(second)
+    return {"first": first, "second": second, "word_budget": COMPARE_BUDGET,
+            "both": len(a & b), "only_first": len(a - b), "only_second": len(b - a),
+            "neither": len(found[first]) - len(a | b),
+            "sign_test_p": sign_test(len(a - b), len(b - a))}
+
+
+def print_rows(runs, width, cells):
+    """One line per run, under a line for its retriever: bm25, dense_<model>, ..."""
+    retriever = None
+    for name, run in runs.items():
+        if name.split(".")[0] != retriever:
+            retriever = name.split(".")[0]
+            print(f"  {retriever}")
+        print(f"    {name.split('.', 1)[-1]:<{width}}" + cells(run))
+
+
 def print_scores(report):
     runs = report["runs"]
-    width = max(len(name) for name in runs)
+    # bm25.paragraph.text is printed as "paragraph.text" under a line "bm25"
+    width = max(len(name.split(".", 1)[-1]) for name in runs) + 2
     columns = ([f"hit@{k}" for k in KS] + [f"mrr@{MRR_DEPTH}"]
                + [f"hit_in_{b}_words" for b in WORD_BUDGETS] + ["section_hit@5"])
     heads = ([f"hit@{k}" for k in KS] + ["mrr"]
@@ -210,18 +251,25 @@ def print_scores(report):
 
     print(f"{report['split']}: {report['questions']} questions, "
           f"{len(runs)} run{'s' if len(runs) != 1 else ''}")
-    print(f"  {'':<{width}}  " + " ".join(f"{h:>6}" for h in heads) + "   words in top 5")
-    for name, run in runs.items():
-        print(f"  {name:<{width}}  " + " ".join(f"{run['all'][c]:>6.3f}" for c in columns)
-              + f"   {run['mean_words_in_top']['5']}")
+    print(f"    {'':<{width}}" + " ".join(f"{h:>6}" for h in heads) + "   words in top 5")
+    print_rows(runs, width, lambda run: " ".join(f"{run['all'][c]:>6.3f}" for c in columns)
+               + f"   {run['mean_words_in_top']['5']}")
 
     budget = WORD_BUDGETS[1]
     types = [t for t in TYPE_ORDER if any(t in run["by_type"] for run in runs.values())]
     print(f"\n  hit within {budget} words, by question type")
-    print(f"  {'':<{width}}  " + " ".join(f"{t[:10]:>10}" for t in types))
-    for name, run in runs.items():
-        print(f"  {name:<{width}}  " + " ".join(
-            f"{run['by_type'][t][f'hit_in_{budget}_words']:>10.3f}" for t in types))
+    print(f"    {'':<{width}}" + " ".join(f"{t[:10]:>10}" for t in types))
+    print_rows(runs, width, lambda run: " ".join(
+        f"{run['by_type'][t][f'hit_in_{budget}_words']:>10.3f}" for t in types))
+
+    if report["comparisons"]:
+        print(f"\n  questions found within {COMPARE_BUDGET} words by only one of two runs")
+    for pair in report["comparisons"]:
+        p = pair["sign_test_p"]
+        print(f"    {pair['first']}  /  {pair['second']}")
+        print(f"      both {pair['both']}, only the first {pair['only_first']}, "
+              f"only the second {pair['only_second']}, neither {pair['neither']}"
+              f"   (sign test p {'< 0.0001' if p < 0.0001 else f'= {p:.4f}'})")
 
 
 def parse_args():
@@ -233,6 +281,10 @@ def parse_args():
     ap.add_argument("--output", type=Path, default=Path("data/eval"), help="output folder")
     ap.add_argument("--split", choices=("dev", "test"), default="dev",
                     help="score the runs of this split (default: dev)")
+    ap.add_argument("--compare", nargs=2, action="append", default=[],
+                    metavar=("RUN", "OTHER"),
+                    help=f"count the questions only one of two runs finds within "
+                         f"{COMPARE_BUDGET} words; can be given more than once")
     return ap.parse_args()
 
 
@@ -279,6 +331,13 @@ def main():
                                         STRATEGIES.index(runs[n]["strategy"]), n))
     runs = {name: runs[name] for name in order}
 
+    unknown = [name for pair in args.compare for name in pair if name not in runs]
+    if unknown:
+        print(f"error: --compare: no run named {unknown[0]}. "
+              f"The runs are named like {order[0]}", file=sys.stderr)
+        return 2
+    comparisons = [compare(found, first, second) for first, second in args.compare]
+
     checks = {s: known_answers(chunks_for(s), questions)
               for s in STRATEGIES if s in chunk_files}
     report = {
@@ -288,6 +347,7 @@ def main():
         "note": "one labeled passage per question, so a miss is not always a wrong "
                 "answer and the scores are a lower bound",
         "runs": runs,
+        "comparisons": comparisons,
         "runs_of_other_split": skipped,
         "scorer_checks": checks,
     }
