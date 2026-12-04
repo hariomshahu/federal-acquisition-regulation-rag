@@ -1,0 +1,318 @@
+{
+ "split": "dev",
+ "questions": 395,
+ "numbered_questions": 0,
+ "runs": "paragraph.header_text",
+ "word_budget": 600,
+ "note": "all: every question fused with this BM25 weight. numbered: only the questions that name a section or clause. first_lost and first_gained are against the dense run.",
+ "models": {
+  "cohere5": {
+   "dense": {
+    "hit@1": 0.8152,
+    "hit@5": 0.9797,
+    "mrr@20": 0.8871,
+    "hit_in_600_words": 0.9797,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.8203,
+     "hit@5": 0.9823,
+     "mrr@20": 0.8897,
+     "hit_in_600_words": 0.9823,
+     "first_lost": 6,
+     "first_gained": 8,
+     "sign_test_p": 0.790527
+    },
+    "0.2": {
+     "hit@1": 0.8152,
+     "hit@5": 0.9772,
+     "mrr@20": 0.8857,
+     "hit_in_600_words": 0.9823,
+     "first_lost": 8,
+     "first_gained": 8,
+     "sign_test_p": 1.0
+    },
+    "0.3": {
+     "hit@1": 0.8177,
+     "hit@5": 0.9722,
+     "mrr@20": 0.8847,
+     "hit_in_600_words": 0.9772,
+     "first_lost": 11,
+     "first_gained": 12,
+     "sign_test_p": 1.0
+    },
+    "0.5": {
+     "hit@1": 0.8051,
+     "hit@5": 0.9646,
+     "mrr@20": 0.8756,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 16,
+     "first_gained": 12,
+     "sign_test_p": 0.571588
+    },
+    "0.75": {
+     "hit@1": 0.7975,
+     "hit@5": 0.962,
+     "mrr@20": 0.8718,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 24,
+     "first_gained": 17,
+     "sign_test_p": 0.348889
+    },
+    "0.9": {
+     "hit@1": 0.7949,
+     "hit@5": 0.962,
+     "mrr@20": 0.8682,
+     "hit_in_600_words": 0.9671,
+     "first_lost": 25,
+     "first_gained": 17,
+     "sign_test_p": 0.279956
+    },
+    "1.0": {
+     "hit@1": 0.7646,
+     "hit@5": 0.962,
+     "mrr@20": 0.8526,
+     "hit_in_600_words": 0.9671,
+     "first_lost": 42,
+     "first_gained": 22,
+     "sign_test_p": 0.016858
+    }
+   },
+   "numbered": {}
+  },
+  "gemini001": {
+   "dense": {
+    "hit@1": 0.8051,
+    "hit@5": 0.9747,
+    "mrr@20": 0.8808,
+    "hit_in_600_words": 0.9747,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.8152,
+     "hit@5": 0.9797,
+     "mrr@20": 0.8868,
+     "hit_in_600_words": 0.9747,
+     "first_lost": 2,
+     "first_gained": 6,
+     "sign_test_p": 0.289062
+    },
+    "0.2": {
+     "hit@1": 0.8051,
+     "hit@5": 0.9797,
+     "mrr@20": 0.8819,
+     "hit_in_600_words": 0.9797,
+     "first_lost": 7,
+     "first_gained": 7,
+     "sign_test_p": 1.0
+    },
+    "0.3": {
+     "hit@1": 0.8025,
+     "hit@5": 0.9747,
+     "mrr@20": 0.881,
+     "hit_in_600_words": 0.9823,
+     "first_lost": 12,
+     "first_gained": 11,
+     "sign_test_p": 1.0
+    },
+    "0.5": {
+     "hit@1": 0.8051,
+     "hit@5": 0.9772,
+     "mrr@20": 0.8811,
+     "hit_in_600_words": 0.9797,
+     "first_lost": 17,
+     "first_gained": 17,
+     "sign_test_p": 1.0
+    },
+    "0.75": {
+     "hit@1": 0.7873,
+     "hit@5": 0.9671,
+     "mrr@20": 0.8679,
+     "hit_in_600_words": 0.9722,
+     "first_lost": 27,
+     "first_gained": 20,
+     "sign_test_p": 0.381693
+    },
+    "0.9": {
+     "hit@1": 0.7823,
+     "hit@5": 0.9671,
+     "mrr@20": 0.8648,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 28,
+     "first_gained": 19,
+     "sign_test_p": 0.24296
+    },
+    "1.0": {
+     "hit@1": 0.7646,
+     "hit@5": 0.962,
+     "mrr@20": 0.8562,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 42,
+     "first_gained": 26,
+     "sign_test_p": 0.068119
+    }
+   },
+   "numbered": {}
+  },
+  "qwen8b": {
+   "dense": {
+    "hit@1": 0.7722,
+    "hit@5": 0.9595,
+    "mrr@20": 0.8532,
+    "hit_in_600_words": 0.957,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.7671,
+     "hit@5": 0.9646,
+     "mrr@20": 0.8533,
+     "hit_in_600_words": 0.9671,
+     "first_lost": 4,
+     "first_gained": 2,
+     "sign_test_p": 0.6875
+    },
+    "0.2": {
+     "hit@1": 0.7671,
+     "hit@5": 0.9722,
+     "mrr@20": 0.855,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 7,
+     "first_gained": 5,
+     "sign_test_p": 0.774414
+    },
+    "0.3": {
+     "hit@1": 0.762,
+     "hit@5": 0.9722,
+     "mrr@20": 0.8541,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 13,
+     "first_gained": 9,
+     "sign_test_p": 0.523467
+    },
+    "0.5": {
+     "hit@1": 0.7595,
+     "hit@5": 0.9696,
+     "mrr@20": 0.8501,
+     "hit_in_600_words": 0.9696,
+     "first_lost": 18,
+     "first_gained": 13,
+     "sign_test_p": 0.47313
+    },
+    "0.75": {
+     "hit@1": 0.7443,
+     "hit@5": 0.9696,
+     "mrr@20": 0.8411,
+     "hit_in_600_words": 0.9722,
+     "first_lost": 28,
+     "first_gained": 17,
+     "sign_test_p": 0.135156
+    },
+    "0.9": {
+     "hit@1": 0.7468,
+     "hit@5": 0.9671,
+     "mrr@20": 0.8421,
+     "hit_in_600_words": 0.9722,
+     "first_lost": 28,
+     "first_gained": 18,
+     "sign_test_p": 0.183925
+    },
+    "1.0": {
+     "hit@1": 0.7392,
+     "hit@5": 0.9671,
+     "mrr@20": 0.8375,
+     "hit_in_600_words": 0.9722,
+     "first_lost": 40,
+     "first_gained": 27,
+     "sign_test_p": 0.142071
+    }
+   },
+   "numbered": {}
+  },
+  "voyage4l": {
+   "dense": {
+    "hit@1": 0.843,
+    "hit@5": 0.9899,
+    "mrr@20": 0.9124,
+    "hit_in_600_words": 0.9924,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.843,
+     "hit@5": 0.9899,
+     "mrr@20": 0.9113,
+     "hit_in_600_words": 0.9949,
+     "first_lost": 6,
+     "first_gained": 6,
+     "sign_test_p": 1.0
+    },
+    "0.2": {
+     "hit@1": 0.8354,
+     "hit@5": 0.9873,
+     "mrr@20": 0.9056,
+     "hit_in_600_words": 0.9949,
+     "first_lost": 12,
+     "first_gained": 9,
+     "sign_test_p": 0.663624
+    },
+    "0.3": {
+     "hit@1": 0.8304,
+     "hit@5": 0.9823,
+     "mrr@20": 0.9005,
+     "hit_in_600_words": 0.9949,
+     "first_lost": 15,
+     "first_gained": 10,
+     "sign_test_p": 0.424356
+    },
+    "0.5": {
+     "hit@1": 0.8127,
+     "hit@5": 0.9772,
+     "mrr@20": 0.8899,
+     "hit_in_600_words": 0.9899,
+     "first_lost": 24,
+     "first_gained": 12,
+     "sign_test_p": 0.065245
+    },
+    "0.75": {
+     "hit@1": 0.7924,
+     "hit@5": 0.9772,
+     "mrr@20": 0.8768,
+     "hit_in_600_words": 0.9848,
+     "first_lost": 36,
+     "first_gained": 16,
+     "sign_test_p": 0.007787
+    },
+    "0.9": {
+     "hit@1": 0.7924,
+     "hit@5": 0.9747,
+     "mrr@20": 0.8758,
+     "hit_in_600_words": 0.9848,
+     "first_lost": 36,
+     "first_gained": 16,
+     "sign_test_p": 0.007787
+    },
+    "1.0": {
+     "hit@1": 0.7747,
+     "hit@5": 0.9747,
+     "mrr@20": 0.8665,
+     "hit_in_600_words": 0.9823,
+     "first_lost": 49,
+     "first_gained": 22,
+     "sign_test_p": 0.00182
+    }
+   },
+   "numbered": {}
+  }
+ }
+}

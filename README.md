@@ -843,3 +843,109 @@ A `cited` question on a `fact` passage is scored against one paragraph, and thre
 
 Nothing here was run on `test`.
 
+## Fusion weight and the model
+
+Two things were still open: how much BM25 should count next to the dense run, and which embedding model to keep. I tried the fusion weights on the runs I already had, on both dev sets.
+
+### Steps
+
+```bash
+uv run sweep_fusion.py            # the plain dev questions
+uv run sweep_fusion.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+
+# the runs of the setting I picked, on the hard questions
+uv run fuse_runs.py --runs data/runs/hard --gold data/gold/hard.jsonl \
+    --bm25-weight 0.5 --numbered-only --name numbered
+uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+```
+
+`sweep_fusion.py` searches nothing. It reads the BM25 and dense rankings from the run files, fuses them in memory and scores them with the functions of `score_runs.py`. Both runs take about a second.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/eval/fusion.json`, `data/eval/hard/fusion.json` | Every model at every BM25 weight: hit@1, hit@5, MRR, hit within 600 words, and the questions that lose or gain the first place against the dense run |
+| `data/runs/hard/numbered_<model>.<strategy>.<fields>.dev.jsonl` | The runs of the setting I picked, 15 files (not in git) |
+| `data/eval/hard/scores.json`, `ranks.jsonl` | Now 51 runs |
+
+### What was tried
+
+Reciprocal rank fusion as before, but a BM25 rank counts `w / (60 + rank)` and a dense rank `1 / (60 + rank)`. With `w` = 0 it is the dense run, with `w` = 1 the hybrid run from before. I tried 0.1, 0.2, 0.3, 0.5, 0.75, 0.9 and 1, in two ways:
+
+- `all`: every question is fused with that weight.
+- `numbered`: a question is fused only if it names a section or clause, such as `52.216-8` or `19.1406`. Every other question keeps its dense ranking.
+
+"Names a section or clause" is a pattern on the question text: digits, a dot, three or more digits, and optionally a hyphen and more digits. 25 of the 71 hard questions match, all of them `cited`. None of the 395 plain questions does, so on the plain set `numbered` is the dense run and I did not write those runs out.
+
+### Results
+
+Voyage, `paragraph` with header, every question fused. Percent of the questions, and for the three styles the number of questions with the passage first:
+
+| BM25 weight | Plain hit@1 | Plain in 600 words | Hard hit@1 | Hard in 600 words | `cited` (25) | `keyword` (25) | `summary` (21) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0, dense only | 84.3 | 99.2 | 78.9 | 98.6 | 18 | 18 | 20 |
+| 0.1 | 84.3 | 99.5 | 81.7 | 98.6 | 22 | 17 | 19 |
+| 0.2 | 83.5 | 99.5 | 81.7 | 100.0 | 23 | 18 | 17 |
+| 0.3 | 83.0 | 99.5 | 83.1 | 100.0 | 24 | 18 | 17 |
+| 0.5 | 81.3 | 99.0 | 81.7 | 98.6 | 24 | 19 | 15 |
+| 0.75 | 79.2 | 98.5 | 83.1 | 98.6 | 24 | 20 | 15 |
+| 0.9 | 79.2 | 98.5 | 83.1 | 98.6 | 24 | 20 | 15 |
+| 1, equal vote | 77.5 | 98.2 | 76.1 | 97.2 | 21 | 20 | 13 |
+
+The same with only the numbered questions fused. The plain questions and the `keyword` and `summary` questions stay where the dense run has them, at 84.3, 18 and 20:
+
+| BM25 weight | Hard hit@1 | Hard in 600 words | `cited` first (25) | Lost the first place | Gained it |
+| --- | --- | --- | --- | --- | --- |
+| 0, dense only | 78.9 | 98.6 | 18 | | |
+| 0.1 | 84.5 | 98.6 | 22 | 0 | 4 |
+| 0.2 | 85.9 | 98.6 | 23 | 0 | 5 |
+| 0.3 to 0.9 | 87.3 | 98.6 | 24 | 0 | 6 |
+| 1 | 83.1 | 98.6 | 21 | 2 | 5 |
+
+The four models, dense, with the equal vote, and with the numbered questions fused at 0.5. Questions with the passage first, and with it within 600 words:
+
+| Model | Plain, dense (395) | Hard, dense (71) | Hard, equal vote | Hard, numbered at 0.5 |
+| --- | --- | --- | --- | --- |
+| Voyage | 333 / 392 | 56 / 70 | 54 / 69 | 62 / 70 |
+| Gemini | 318 / 385 | 60 / 67 | 56 / 71 | 60 / 69 |
+| Cohere | 322 / 387 | 54 / 67 | 52 / 68 | 56 / 67 |
+| Qwen | 305 / 378 | 46 / 66 | 50 / 69 | 52 / 66 |
+
+A small BM25 weight is enough for the numbers. With Voyage, a weight of 0.1 already brings four of the `cited` questions to the top, and from 0.3 on it is 24 of 25. Past that, more weight buys nothing on `cited` and costs on everything else. The plain questions lose first places steadily, 5 at 0.3 and 20 at 0.75. The `summary` questions go from 20 to 17 to 15.
+
+Within 600 words almost nothing moves. For Voyage every setting is within one question of the dense run on the hard set, and between 99.2 and 99.5 on the plain set up to a weight of 0.3. The weight decides which chunk is first much more than which chunks are in the context.
+
+The step from 0.9 to 1 is not the weight. With an equal vote two chunks tie whenever the two runs have them in swapped positions, and my tie-break gives the place to the BM25 one. 27 of the 395 plain questions have such a tie for the first place. Broken the other way, hybrid Voyage would have 311 first and not 306. So a part of what I blamed on fusion in "Dense and hybrid" was the tie-break, though the larger part stands: 311 is still 22 short of the dense run. At any weight below 1 a swap is no longer a tie.
+
+Fusing only the numbered questions is the one setting that never takes a first place away from the dense run. For Voyage it gains six on the hard set and loses none. The six questions that are only a clause number, where the dense run had the prescribing paragraph at ranks 5, 3, 3, 1, 5 and 1, now all have it first.
+
+The other models gain less from it. Gemini stays at 18 of 25 `cited` questions first at every weight. For Cohere and Qwen the passage is sometimes not in the dense top 50 at all, and then only a weight near 1 lifts the BM25 chunk above the fifty dense ones. That is why their equal-vote runs find more within 600 words than their numbered runs.
+
+### Decisions
+
+The model is Voyage. On the plain questions it is ahead of Gemini at every weight I tried. Up to a weight of 0.3, which is the range I would use, the lead is 11 to 15 questions at hit@1 and 5 to 8 within 600 words. On the hard questions Gemini has more passages first as a dense run, 60 against 56, but fewer within 600 words, 67 against 70, and with the numbered questions fused Voyage is ahead on both, 62 and 70 against 60 and 69. Voyage's vectors are also a third the size, 1,024 numbers against 3,072, and the price per token is a little lower.
+
+Cohere is close to Gemini on the plain set and behind on the hard one. Qwen is cheap and it was the sensible pick while BM25 had an equal vote. With the weight turned down that argument is gone: it is 28 questions behind Voyage at hit@1 on the plain set and 10 on the hard set.
+
+For the fusion I am taking the numbered rule with a BM25 weight of 0.5: dense search for every question, and BM25 fused in at half weight when the question names a section or clause.
+
+I did not pick 0.5 because it scored best. Everything from 0.3 to 0.9 scores the same for Voyage, on `paragraph` chunks and nearly so on `section` chunks, and 0.5 is in the middle of that range.
+
+The alternative was a small weight for every question, 0.2 or 0.3. It finds one more question within 600 words on each set, and it helps a query that has an exact term but no number. Against that it moves first places around on questions where BM25 has nothing to add: on the plain set 12 lose the first place and 9 gain it at 0.2, and three `summary` questions drop. I preferred the rule that leaves those questions alone. If real queries turn out to be mostly keywords, this is the first thing I would revisit.
+
+`paragraph` stays. With the numbered rule, `section` chunks have two more hard questions first (64 against 62) and nine fewer plain ones (324 against 333). Within 600 words it is 70 against 70 and 388 against 392.
+
+So the retriever for the next step is: `paragraph` chunks with their header, `voyage-4-large`, exact dense search, and BM25 at half weight for questions that name a section or clause. On dev that is 84.3% first and 99.2% within 600 words on the plain questions, and 87.3% and 98.6% on the hard ones.
+
+### How far to trust this
+
+I picked the weight on the questions I report it on, so 87.3 is on the high side. The gain over the dense run, 6 questions to 0, has p = 0.03 if I pretend I had not looked. The flat stretch from 0.3 to 0.9 is the better argument that the number is not an accident of one weight.
+
+The numbered rule was tested on one kind of question. All 25 numbered questions are the `cited` ones, written by one prompt, and in each of them the number points at the answer. I have no question where the number is beside the point, or where someone asks about one clause and the answer is in another. BM25 will pull towards the number in those cases too.
+
+The plain set cannot say anything about the rule, because none of its questions has a number. What it does say is that the rule costs nothing there.
+
+Of the nine hard questions that the picked setting does not have first, seven are `keyword` queries. That style is the closest I have to what people type into a search box, and it is the one where this setting does nothing. The equal vote had two more of them first.
+
+Nothing here was run on `test`. The setting is fixed now, and the test split of both question files is there to check it once.

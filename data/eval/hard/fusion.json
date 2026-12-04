@@ -1,0 +1,874 @@
+{
+ "split": "dev",
+ "questions": 71,
+ "numbered_questions": 25,
+ "runs": "paragraph.header_text",
+ "word_budget": 600,
+ "note": "all: every question fused with this BM25 weight. numbered: only the questions that name a section or clause. first_lost and first_gained are against the dense run.",
+ "models": {
+  "cohere5": {
+   "dense": {
+    "hit@1": 0.7606,
+    "hit@5": 0.9155,
+    "mrr@20": 0.8256,
+    "hit_in_600_words": 0.9437,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0,
+    "hit@1_by_style": {
+     "cited": 0.6,
+     "keyword": 0.8,
+     "summary": 0.9048
+    }
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.7606,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8333,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 2,
+     "first_gained": 2,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.8,
+      "summary": 0.8571
+     }
+    },
+    "0.2": {
+     "hit@1": 0.7606,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8392,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 3,
+     "first_gained": 3,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.3": {
+     "hit@1": 0.7465,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8263,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 4,
+     "first_gained": 3,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.7619
+     }
+    },
+    "0.5": {
+     "hit@1": 0.7465,
+     "hit@5": 0.9296,
+     "mrr@20": 0.818,
+     "hit_in_600_words": 0.9155,
+     "first_lost": 4,
+     "first_gained": 3,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.7619
+     }
+    },
+    "0.75": {
+     "hit@1": 0.7606,
+     "hit@5": 0.9296,
+     "mrr@20": 0.8211,
+     "hit_in_600_words": 0.9155,
+     "first_lost": 5,
+     "first_gained": 5,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.84,
+      "summary": 0.7143
+     }
+    },
+    "0.9": {
+     "hit@1": 0.7606,
+     "hit@5": 0.9296,
+     "mrr@20": 0.8264,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 5,
+     "first_gained": 5,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.84,
+      "summary": 0.7143
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7324,
+     "hit@5": 0.9577,
+     "mrr@20": 0.8268,
+     "hit_in_600_words": 0.9577,
+     "first_lost": 9,
+     "first_gained": 7,
+     "sign_test_p": 0.803619,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.88,
+      "summary": 0.619
+     }
+    }
+   },
+   "numbered": {
+    "0.1": {
+     "hit@1": 0.7746,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8404,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 0,
+     "first_gained": 1,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "0.2": {
+     "hit@1": 0.7887,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8521,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 0,
+     "first_gained": 2,
+     "sign_test_p": 0.5,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "0.3": {
+     "hit@1": 0.7887,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8521,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 0,
+     "first_gained": 2,
+     "sign_test_p": 0.5,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "0.5": {
+     "hit@1": 0.7887,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8498,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 0,
+     "first_gained": 2,
+     "sign_test_p": 0.5,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "0.75": {
+     "hit@1": 0.8028,
+     "hit@5": 0.9437,
+     "mrr@20": 0.8568,
+     "hit_in_600_words": 0.9437,
+     "first_lost": 0,
+     "first_gained": 3,
+     "sign_test_p": 0.25,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "0.9": {
+     "hit@1": 0.8028,
+     "hit@5": 0.9437,
+     "mrr@20": 0.862,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 0,
+     "first_gained": 3,
+     "sign_test_p": 0.25,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7887,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8736,
+     "hit_in_600_words": 1.0,
+     "first_lost": 1,
+     "first_gained": 3,
+     "sign_test_p": 0.625,
+     "hit@1_by_style": {
+      "cited": 0.68,
+      "keyword": 0.8,
+      "summary": 0.9048
+     }
+    }
+   }
+  },
+  "gemini001": {
+   "dense": {
+    "hit@1": 0.8451,
+    "hit@5": 0.9577,
+    "mrr@20": 0.8954,
+    "hit_in_600_words": 0.9437,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0,
+    "hit@1_by_style": {
+     "cited": 0.72,
+     "keyword": 0.88,
+     "summary": 0.9524
+    }
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8944,
+     "hit_in_600_words": 1.0,
+     "first_lost": 3,
+     "first_gained": 1,
+     "sign_test_p": 0.625,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.84,
+      "summary": 0.9048
+     }
+    },
+    "0.2": {
+     "hit@1": 0.8169,
+     "hit@5": 1.0,
+     "mrr@20": 0.8979,
+     "hit_in_600_words": 1.0,
+     "first_lost": 4,
+     "first_gained": 2,
+     "sign_test_p": 0.6875,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.8571
+     }
+    },
+    "0.3": {
+     "hit@1": 0.831,
+     "hit@5": 1.0,
+     "mrr@20": 0.9038,
+     "hit_in_600_words": 1.0,
+     "first_lost": 5,
+     "first_gained": 4,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.96,
+      "summary": 0.8095
+     }
+    },
+    "0.5": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8908,
+     "hit_in_600_words": 1.0,
+     "first_lost": 5,
+     "first_gained": 3,
+     "sign_test_p": 0.726562,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.96,
+      "summary": 0.7619
+     }
+    },
+    "0.75": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8885,
+     "hit_in_600_words": 1.0,
+     "first_lost": 5,
+     "first_gained": 3,
+     "sign_test_p": 0.726562,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.96,
+      "summary": 0.7619
+     }
+    },
+    "0.9": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8885,
+     "hit_in_600_words": 1.0,
+     "first_lost": 5,
+     "first_gained": 3,
+     "sign_test_p": 0.726562,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.96,
+      "summary": 0.7619
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7887,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8744,
+     "hit_in_600_words": 1.0,
+     "first_lost": 8,
+     "first_gained": 4,
+     "sign_test_p": 0.387695,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.96,
+      "summary": 0.6667
+     }
+    }
+   },
+   "numbered": {
+    "0.1": {
+     "hit@1": 0.8451,
+     "hit@5": 0.9859,
+     "mrr@20": 0.9035,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 1,
+     "first_gained": 1,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "0.2": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.9082,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 1,
+     "first_gained": 1,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "0.3": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.907,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 1,
+     "first_gained": 1,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "0.5": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.907,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 0,
+     "first_gained": 0,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "0.75": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.907,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 0,
+     "first_gained": 0,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "0.9": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.907,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 0,
+     "first_gained": 0,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    },
+    "1.0": {
+     "hit@1": 0.8451,
+     "hit@5": 1.0,
+     "mrr@20": 0.9094,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 1,
+     "first_gained": 1,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.72,
+      "keyword": 0.88,
+      "summary": 0.9524
+     }
+    }
+   }
+  },
+  "qwen8b": {
+   "dense": {
+    "hit@1": 0.6479,
+    "hit@5": 0.8873,
+    "mrr@20": 0.7537,
+    "hit_in_600_words": 0.9296,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0,
+    "hit@1_by_style": {
+     "cited": 0.36,
+     "keyword": 0.8,
+     "summary": 0.8095
+    }
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.662,
+     "hit@5": 0.9014,
+     "mrr@20": 0.7692,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 3,
+     "first_gained": 4,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.48,
+      "keyword": 0.76,
+      "summary": 0.7619
+     }
+    },
+    "0.2": {
+     "hit@1": 0.6479,
+     "hit@5": 0.9155,
+     "mrr@20": 0.7692,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 4,
+     "first_gained": 4,
+     "sign_test_p": 1.0,
+     "hit@1_by_style": {
+      "cited": 0.48,
+      "keyword": 0.76,
+      "summary": 0.7143
+     }
+    },
+    "0.3": {
+     "hit@1": 0.7183,
+     "hit@5": 0.9155,
+     "mrr@20": 0.8045,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 4,
+     "first_gained": 9,
+     "sign_test_p": 0.266846,
+     "hit@1_by_style": {
+      "cited": 0.56,
+      "keyword": 0.88,
+      "summary": 0.7143
+     }
+    },
+    "0.5": {
+     "hit@1": 0.7324,
+     "hit@5": 0.9014,
+     "mrr@20": 0.8041,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 4,
+     "first_gained": 10,
+     "sign_test_p": 0.179565,
+     "hit@1_by_style": {
+      "cited": 0.6,
+      "keyword": 0.88,
+      "summary": 0.7143
+     }
+    },
+    "0.75": {
+     "hit@1": 0.7324,
+     "hit@5": 0.9014,
+     "mrr@20": 0.7977,
+     "hit_in_600_words": 0.9155,
+     "first_lost": 5,
+     "first_gained": 11,
+     "sign_test_p": 0.210114,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.84,
+      "summary": 0.7143
+     }
+    },
+    "0.9": {
+     "hit@1": 0.7324,
+     "hit@5": 0.9014,
+     "mrr@20": 0.8045,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 5,
+     "first_gained": 11,
+     "sign_test_p": 0.210114,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.84,
+      "summary": 0.7143
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7042,
+     "hit@5": 0.9577,
+     "mrr@20": 0.8098,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 8,
+     "first_gained": 12,
+     "sign_test_p": 0.503445,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.84,
+      "summary": 0.619
+     }
+    }
+   },
+   "numbered": {
+    "0.1": {
+     "hit@1": 0.6901,
+     "hit@5": 0.9014,
+     "mrr@20": 0.7798,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 0,
+     "first_gained": 3,
+     "sign_test_p": 0.25,
+     "hit@1_by_style": {
+      "cited": 0.48,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.2": {
+     "hit@1": 0.6901,
+     "hit@5": 0.9155,
+     "mrr@20": 0.7826,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 0,
+     "first_gained": 3,
+     "sign_test_p": 0.25,
+     "hit@1_by_style": {
+      "cited": 0.48,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.3": {
+     "hit@1": 0.7183,
+     "hit@5": 0.9155,
+     "mrr@20": 0.7967,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 0,
+     "first_gained": 5,
+     "sign_test_p": 0.0625,
+     "hit@1_by_style": {
+      "cited": 0.56,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.5": {
+     "hit@1": 0.7324,
+     "hit@5": 0.9155,
+     "mrr@20": 0.8038,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 0,
+     "first_gained": 6,
+     "sign_test_p": 0.03125,
+     "hit@1_by_style": {
+      "cited": 0.6,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.75": {
+     "hit@1": 0.7465,
+     "hit@5": 0.9155,
+     "mrr@20": 0.8108,
+     "hit_in_600_words": 0.9296,
+     "first_lost": 0,
+     "first_gained": 7,
+     "sign_test_p": 0.015625,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "0.9": {
+     "hit@1": 0.7465,
+     "hit@5": 0.9155,
+     "mrr@20": 0.8177,
+     "hit_in_600_words": 1.0,
+     "first_lost": 0,
+     "first_gained": 7,
+     "sign_test_p": 0.015625,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7465,
+     "hit@5": 0.9718,
+     "mrr@20": 0.8382,
+     "hit_in_600_words": 1.0,
+     "first_lost": 1,
+     "first_gained": 8,
+     "sign_test_p": 0.039062,
+     "hit@1_by_style": {
+      "cited": 0.64,
+      "keyword": 0.8,
+      "summary": 0.8095
+     }
+    }
+   }
+  },
+  "voyage4l": {
+   "dense": {
+    "hit@1": 0.7887,
+    "hit@5": 0.9718,
+    "mrr@20": 0.858,
+    "hit_in_600_words": 0.9859,
+    "first_lost": 0,
+    "first_gained": 0,
+    "sign_test_p": 1.0,
+    "hit@1_by_style": {
+     "cited": 0.72,
+     "keyword": 0.72,
+     "summary": 0.9524
+    }
+   },
+   "all": {
+    "0.1": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8938,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 2,
+     "first_gained": 4,
+     "sign_test_p": 0.6875,
+     "hit@1_by_style": {
+      "cited": 0.88,
+      "keyword": 0.68,
+      "summary": 0.9048
+     }
+    },
+    "0.2": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8972,
+     "hit_in_600_words": 1.0,
+     "first_lost": 4,
+     "first_gained": 6,
+     "sign_test_p": 0.753906,
+     "hit@1_by_style": {
+      "cited": 0.92,
+      "keyword": 0.72,
+      "summary": 0.8095
+     }
+    },
+    "0.3": {
+     "hit@1": 0.831,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9002,
+     "hit_in_600_words": 1.0,
+     "first_lost": 4,
+     "first_gained": 7,
+     "sign_test_p": 0.548828,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.72,
+      "summary": 0.8095
+     }
+    },
+    "0.5": {
+     "hit@1": 0.8169,
+     "hit@5": 0.9718,
+     "mrr@20": 0.8886,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 6,
+     "first_gained": 8,
+     "sign_test_p": 0.790527,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.76,
+      "summary": 0.7143
+     }
+    },
+    "0.75": {
+     "hit@1": 0.831,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8908,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 7,
+     "first_gained": 10,
+     "sign_test_p": 0.629059,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.8,
+      "summary": 0.7143
+     }
+    },
+    "0.9": {
+     "hit@1": 0.831,
+     "hit@5": 0.9859,
+     "mrr@20": 0.8901,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 7,
+     "first_gained": 10,
+     "sign_test_p": 0.629059,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.8,
+      "summary": 0.7143
+     }
+    },
+    "1.0": {
+     "hit@1": 0.7606,
+     "hit@5": 0.9718,
+     "mrr@20": 0.8534,
+     "hit_in_600_words": 0.9718,
+     "first_lost": 11,
+     "first_gained": 9,
+     "sign_test_p": 0.823803,
+     "hit@1_by_style": {
+      "cited": 0.84,
+      "keyword": 0.8,
+      "summary": 0.619
+     }
+    }
+   },
+   "numbered": {
+    "0.1": {
+     "hit@1": 0.8451,
+     "hit@5": 0.9718,
+     "mrr@20": 0.8994,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 4,
+     "sign_test_p": 0.125,
+     "hit@1_by_style": {
+      "cited": 0.88,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "0.2": {
+     "hit@1": 0.8592,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9064,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 5,
+     "sign_test_p": 0.0625,
+     "hit@1_by_style": {
+      "cited": 0.92,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "0.3": {
+     "hit@1": 0.8732,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9134,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 6,
+     "sign_test_p": 0.03125,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "0.5": {
+     "hit@1": 0.8732,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9134,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 6,
+     "sign_test_p": 0.03125,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "0.75": {
+     "hit@1": 0.8732,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9134,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 6,
+     "sign_test_p": 0.03125,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "0.9": {
+     "hit@1": 0.8732,
+     "hit@5": 0.9718,
+     "mrr@20": 0.9134,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 0,
+     "first_gained": 6,
+     "sign_test_p": 0.03125,
+     "hit@1_by_style": {
+      "cited": 0.96,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    },
+    "1.0": {
+     "hit@1": 0.831,
+     "hit@5": 0.9718,
+     "mrr@20": 0.8923,
+     "hit_in_600_words": 0.9859,
+     "first_lost": 2,
+     "first_gained": 5,
+     "sign_test_p": 0.453125,
+     "hit@1_by_style": {
+      "cited": 0.84,
+      "keyword": 0.72,
+      "summary": 0.9524
+     }
+    }
+   }
+  }
+ }
+}
