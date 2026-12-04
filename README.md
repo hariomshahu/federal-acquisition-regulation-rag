@@ -330,3 +330,101 @@ Two notes for the scorer:
 
 - `clause_selection` is scored by section, not by block. The 48 clause passages that are not "inside one chunk" under `paragraph` therefore mean nothing.
 - Under `paragraph`, five more passages are spread over several chunks: three tables cut between rows (`4.1603`, `42.1503`, `53.300`) and two prescriptions whose paragraph was split (`47.207-6`, `23.109`). Any of those chunks is a hit. For the tables, `answer_span` shows which piece has the answer.
+
+## BM25 baseline
+
+The first retriever, and the scorer that every later one goes through. BM25 needs no model and no index server, so it is the cheapest way to get numbers. Dense retrieval has to beat these to be worth its cost.
+
+### Steps
+
+```bash
+uv run search_bm25.py     # BM25 over the three chunk files, dev questions, about 7 seconds
+uv run score_runs.py      # score every run in data/runs/
+```
+
+Both take `--split test`. That is for final numbers only. Nothing in this README was measured on `test`.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/runs/bm25.<strategy>.<fields>.dev.jsonl` | For each question the 50 best chunks, best first (not in git) |
+| `data/eval/scores.json` | Metrics of every run, overall and by question type |
+| `data/eval/ranks.jsonl` | Per question, the rank of the first hit in each run |
+
+Retrieval and scoring only meet in the run file:
+
+```json
+{"id": "fact-22.503-5e7ae23b", "results": [{"chunk_id": "paragraph:22.503:4", "score": 13.5322}, ...]}
+```
+
+`score_runs.py` scores whatever is in `data/runs/` in this format. It reads the chunk strategy off the chunk ids and the split off the question ids, so a dense or hybrid run only has to write the same file. Runs of the other split are skipped, and a run that mixes splits is refused.
+
+### Setup
+
+- BM25 from [`bm25s`](https://github.com/xhluca/bm25s), Lucene variant, `k1 = 1.5`, `b = 0.75`. Not tuned.
+- Tokens are lower-case words and numbers. No stemming.
+- Stop words are Lucene's English list plus the words a question opens with (`what`, `when`, `which`, `does`, ...). Those are rare in the FAR, so BM25 would give them a lot of weight.
+- Each chunk file is indexed twice: `text` only, and `header` + `text`.
+
+### Metrics
+
+| Metric | Meaning |
+| --- | --- |
+| hit@k | The labeled passage is in the top k chunks. With one passage per question this is recall@k. |
+| MRR@20 | 1 / rank of the first hit, averaged. 0 for a question with no hit in the top 20. |
+| in N words | The first hit and everything ranked above it fit in N words. |
+| section hit@5 | Some chunk of the right section is in the top 5, whether or not it is the right paragraph. |
+
+"In N words" is there for comparing the chunk strategies. The top 5 of `merged` come to 723 words on average, the top 5 of `paragraph` to 422. Same k, almost twice the text to find the passage in. A word budget gives every strategy the same amount. The smallest budget is 300 words, the chunk limit, so the first chunk always fits.
+
+The hit rule is the one under "Scoring a retriever" above.
+
+### Results
+
+Percent of the 395 dev questions.
+
+| Chunks | Indexed | hit@1 | hit@5 | hit@10 | hit@20 | MRR@20 | in 300 words | in 600 words | in 1,200 words | section hit@5 | Words in top 5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `paragraph` | `text` | 62.0 | 86.6 | 91.4 | 93.7 | 73.4 | 82.8 | 88.1 | 92.2 | 90.1 | 403 |
+| `paragraph` | `header` + `text` | 68.6 | 91.6 | 95.2 | 96.2 | 78.3 | 85.1 | 93.9 | 95.4 | 93.7 | 422 |
+| `merged` | `text` | 62.0 | 86.3 | 91.6 | 94.9 | 72.8 | 71.4 | 82.8 | 89.6 | 89.9 | 728 |
+| `merged` | `header` + `text` | 64.1 | 90.6 | 94.4 | 97.0 | 75.5 | 73.4 | 87.1 | 93.9 | 92.2 | 723 |
+| `section` | `text` | 62.3 | 87.1 | 90.9 | 94.7 | 73.2 | 74.7 | 85.3 | 90.9 | 89.6 | 598 |
+| `section` | `header` + `text` | 63.3 | 90.1 | 94.2 | 96.7 | 75.1 | 76.5 | 88.9 | 94.2 | 91.6 | 610 |
+
+By question type, with the header indexed:
+
+| Type | Questions | `paragraph` hit@1 | `paragraph` hit@5 | `paragraph` hit@20 | `paragraph` in 600 words | `merged` in 600 words | `section` in 600 words |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `fact` | 200 | 80.0 | 96.5 | 100.0 | 98.0 | 95.5 | 95.5 |
+| `definition` | 64 | 53.1 | 76.6 | 90.6 | 85.9 | 54.7 | 70.3 |
+| `clause_selection` | 38 | 76.3 | 97.4 | 97.4 | 97.4 | 92.1 | 89.5 |
+| `prescription` | 38 | 47.4 | 89.5 | 92.1 | 92.1 | 89.5 | 86.8 |
+| `exception` | 31 | 74.2 | 96.8 | 96.8 | 96.8 | 93.5 | 96.8 |
+| `table` | 24 | 29.2 | 79.2 | 83.3 | 75.0 | 83.3 | 75.0 |
+
+What the numbers say:
+
+- The header helps every strategy, by 3 to 5 points at hit@5. It helps `paragraph` most, where a chunk often does not name its own topic.
+- At the same k the three strategies are close: 91.6, 90.6 and 90.1 at hit@5. At the same amount of text `paragraph` is ahead, 93.9 against 87.1 and 88.9 within 600 words. By 1,200 words the gap is down to a point and a half.
+- Definitions are most of that gap: 20 of the 27 questions `merged` loses within 600 words, and 10 of the 20 `section` loses. A definition is a short paragraph. As a chunk of its own it ranks first for 34 of the 64 questions. Merged with its neighbours it ranks first for 18.
+- Facts and exceptions are close to solved for BM25. The misses are in definitions, tables and prescriptions.
+- When BM25 finds the section it nearly always finds the paragraph too. Section hit@5 is only 2 points above hit@5, so the misses are mostly the wrong section, not the wrong paragraph.
+
+### How far to trust this
+
+**BM25 is flattered by this gold set.** The questions were written by a model that was looking at the passage. After stop words, a median 69% of a question's words occur in its passage, even with the filter against copying. Real users word things differently. Expect lower numbers on real questions, and expect dense retrieval to look weaker against BM25 here than it would there.
+
+**Part of the header gain is built in.** The model that wrote the questions was shown the part, subpart and section titles, and the header is made of those.
+
+**`paragraph` being ahead is not a reason to pick it yet.** The gold set leans towards `paragraph` (see "Gold passages" above). The choice waits for the dense runs.
+
+**A miss is not always a retrieval failure.** Each question has one labeled passage, and other text may answer it too, so the scores are a lower bound. And some questions are simply bad. "What is the total dollar amount for the offers in column C?" cannot be answered without already looking at the table. With `paragraph` and the header, 15 questions have no hit in the top 20 (6 definitions, 4 tables, 3 prescriptions, 1 clause, 1 exception), and 8 questions are missed by all six runs. `ranks.jsonl` shows which. Those should be read and fixed in the gold set before any retriever is tuned to catch them.
+
+### Scorer checks
+
+`score_runs.py` scores two made-up runs every time, per chunk file, and exits with status 1 if either is off:
+
+- A run that holds only the chunk owning the gold block. It has to score 100% at hit@1.
+- A run of 50 random chunks. It has to stay under 5% at hit@20. It scores 0.0% to 0.5%.

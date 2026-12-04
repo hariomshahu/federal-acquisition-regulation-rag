@@ -1,3 +1,4 @@
 .env
 data/gold/cache/
 data/chunks/*.jsonl
+data/runs/
