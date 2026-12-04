@@ -21,7 +21,8 @@ A run file has one line per question with the 50 best chunks, best first.
 Nothing is scored here, that is score_runs.py.
 
 This is plain BM25 with the usual k1 = 1.5 and b = 0.75, and no stemming.
-Nothing is tuned, a baseline should be boring.
+Nothing is tuned, a baseline should be boring. The one thing that is specific
+to the FAR is that a section or clause number stays in one piece.
 """
 
 import argparse
@@ -38,7 +39,9 @@ FIELDS = ("text", "header_text")
 K1, B = 1.5, 0.75
 TOP = 50
 
-WORD = re.compile(r"[a-z0-9]+")
+# A FAR number is one word: 52.216-8, 15.404-4, 2.101. Cut at the dot and the
+# hyphen it is "52", "216" and "8", and "52" alone matches all of part 52.
+WORD = re.compile(r"\d+\.\d+(?:-\d+)?|[a-z0-9]+")
 POSSESSIVE = re.compile(r"['’]s\b")        # contractor's -> contractor
 # Lucene's English stop words, and the words a question opens with. "What"
 # and "does" say nothing about the answer, but they are rare in the FAR, so
@@ -51,7 +54,7 @@ STOPWORDS = frozenset("""
 
 
 def tokens(text):
-    """Lower-case words and numbers. The same for chunks and for questions."""
+    """Lower-case words and numbers, a FAR number in one piece. The same for chunks and questions."""
     text = POSSESSIVE.sub("", text.lower())
     return [w for w in WORD.findall(text) if w not in STOPWORDS]
 

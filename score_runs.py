@@ -25,6 +25,9 @@ Writes into data/eval/ (with ".test" in the name for the test split):
     scores.json    the metrics of every run, overall and by question type
     ranks.jsonl    per question, the rank at which each run had its first hit
 
+The questions of data/gold/hard.jsonl also have a style (cited, keyword,
+summary). For them the scores are broken down by style as well.
+
 A retrieved chunk is a hit if it is from the gold section and owns at least
 one of the gold blocks. A "which clause?" question has no paragraph label, and
 there any chunk of the clause is a hit. A lead-in that a chunk only repeats
@@ -45,6 +48,7 @@ from pathlib import Path
 
 STRATEGIES = ("paragraph", "merged", "section")
 TYPE_ORDER = ("fact", "definition", "clause_selection", "prescription", "exception", "table")
+STYLE_ORDER = ("cited", "keyword", "summary")      # only the questions of make_hard.py have one
 
 KS = (1, 3, 5, 10, 20)
 MRR_DEPTH = 20
@@ -161,15 +165,17 @@ def score_run(path, lines, strategy, chunks, questions):
                      f"Were the chunks rebuilt after the run was made?")
 
     found = {q["id"]: first_hit(by_id[q["id"]], chunks, q) for q in questions}
-    by_type = defaultdict(list)
+    by_type, by_style = defaultdict(list), defaultdict(list)
     for q in questions:
         by_type[q["question_type"]].append(found[q["id"]])
+        if "style" in q:
+            by_style[q["style"]].append(found[q["id"]])
 
     def mean_words(k):
         return round(sum(sum(chunks[c]["words"] for c in by_id[q["id"]][:k])
                          for q in questions) / len(questions))
 
-    return {
+    scores = {
         "strategy": strategy,
         "file": path.name,
         "results_per_question": {"min": min(len(r) for r in by_id.values()),
@@ -177,7 +183,10 @@ def score_run(path, lines, strategy, chunks, questions):
         "mean_words_in_top": {str(k): mean_words(k) for k in (5, 10)},
         "all": metrics(list(found.values())),
         "by_type": {t: metrics(by_type[t]) for t in TYPE_ORDER if t in by_type},
-    }, found
+    }
+    if by_style:
+        scores["by_style"] = {s: metrics(by_style[s]) for s in STYLE_ORDER if s in by_style}
+    return scores, found
 
 
 def known_answers(chunks, questions):
@@ -261,6 +270,16 @@ def print_scores(report):
     print(f"    {'':<{width}}" + " ".join(f"{t[:10]:>10}" for t in types))
     print_rows(runs, width, lambda run: " ".join(
         f"{run['by_type'][t][f'hit_in_{budget}_words']:>10.3f}" for t in types))
+
+    styles = [s for s in STYLE_ORDER
+              if any(s in run.get("by_style", {}) for run in runs.values())]
+    if styles:
+        # two numbers per style: the passage is first, the passage is within the budget
+        print(f"\n  hit@1 and hit within {budget} words, by style")
+        print(f"    {'':<{width}}" + " ".join(f"{s:>14}" for s in styles))
+        print_rows(runs, width, lambda run: " ".join(
+            f"{run['by_style'][s]['hit@1']:>7.3f} {run['by_style'][s][f'hit_in_{budget}_words']:>6.3f}"
+            for s in styles))
 
     if report["comparisons"]:
         print(f"\n  questions found within {COMPARE_BUDGET} words by only one of two runs")
@@ -359,12 +378,12 @@ def main():
     ranks_path = args.output / f"ranks{suffix}.jsonl"
     with ranks_path.open("w", encoding="utf-8") as f:
         for q in questions:
-            f.write(json.dumps({
-                "id": q["id"],
-                "question_type": q["question_type"],
-                "rank": {name: found[name][q["id"]]["rank"] for name in runs},
-                "section_rank": {name: found[name][q["id"]]["section_rank"] for name in runs},
-            }, ensure_ascii=False) + "\n")
+            line = {"id": q["id"], "question_type": q["question_type"]}
+            if "style" in q:
+                line["style"] = q["style"]
+            line["rank"] = {name: found[name][q["id"]]["rank"] for name in runs}
+            line["section_rank"] = {name: found[name][q["id"]]["section_rank"] for name in runs}
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     print_scores(report)
     if args.split == "test":

@@ -363,7 +363,7 @@ Retrieval and scoring only meet in the run file:
 ### Setup
 
 - BM25 from [`bm25s`](https://github.com/xhluca/bm25s), Lucene variant, `k1 = 1.5`, `b = 0.75`. Not tuned.
-- Tokens are lower-case words and numbers. No stemming.
+- Tokens are lower-case words and numbers. No stemming. A section or clause number such as `52.216-8` is kept as one token (see "The BM25 tokenizer" at the end).
 - Stop words are Lucene's English list plus the words a question opens with (`what`, `when`, `which`, `does`, ...). Those are rare in the FAR, so BM25 would give them a lot of weight.
 - Each chunk file is indexed twice: `text` only, and `header` + `text`.
 
@@ -376,7 +376,7 @@ Retrieval and scoring only meet in the run file:
 | in N words | The first hit and everything ranked above it fit in N words. |
 | section hit@5 | Some chunk of the right section is in the top 5, whether or not it is the right paragraph. |
 
-"In N words" is there for comparing the chunk strategies. The top 5 of `merged` come to 723 words on average, the top 5 of `paragraph` to 422. Same k, almost twice the text to find the passage in. A word budget gives every strategy the same amount. The smallest budget is 300 words, the chunk limit, so the first chunk always fits.
+"In N words" is there for comparing the chunk strategies. The top 5 of `merged` come to 721 words on average, the top 5 of `paragraph` to 416. Same k, almost twice the text to find the passage in. A word budget gives every strategy the same amount. The smallest budget is 300 words, the chunk limit, so the first chunk always fits.
 
 The hit rule is the one under "Scoring a retriever" above.
 
@@ -386,29 +386,29 @@ Percent of the 395 dev questions.
 
 | Chunks | Indexed | hit@1 | hit@5 | hit@10 | hit@20 | MRR@20 | in 300 words | in 600 words | in 1,200 words | section hit@5 | Words in top 5 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `paragraph` | `text` | 62.0 | 86.6 | 91.4 | 93.7 | 73.4 | 82.8 | 88.1 | 92.2 | 90.1 | 403 |
-| `paragraph` | `header` + `text` | 68.6 | 91.6 | 95.2 | 96.2 | 78.3 | 85.1 | 93.9 | 95.4 | 93.7 | 422 |
-| `merged` | `text` | 62.0 | 86.3 | 91.6 | 94.9 | 72.8 | 71.4 | 82.8 | 89.6 | 89.9 | 728 |
-| `merged` | `header` + `text` | 64.1 | 90.6 | 94.4 | 97.0 | 75.5 | 73.4 | 87.1 | 93.9 | 92.2 | 723 |
-| `section` | `text` | 62.3 | 87.1 | 90.9 | 94.7 | 73.2 | 74.7 | 85.3 | 90.9 | 89.6 | 598 |
-| `section` | `header` + `text` | 63.3 | 90.1 | 94.2 | 96.7 | 75.1 | 76.5 | 88.9 | 94.2 | 91.6 | 610 |
+| `paragraph` | `text` | 62.3 | 86.8 | 91.4 | 93.9 | 73.6 | 83.0 | 88.6 | 92.7 | 90.4 | 402 |
+| `paragraph` | `header` + `text` | 68.1 | 92.2 | 95.2 | 96.2 | 78.2 | 85.1 | 94.2 | 95.4 | 94.2 | 416 |
+| `merged` | `text` | 62.5 | 86.1 | 91.6 | 94.7 | 73.0 | 71.7 | 82.8 | 89.9 | 89.9 | 725 |
+| `merged` | `header` + `text` | 64.6 | 90.6 | 94.2 | 97.2 | 75.7 | 73.2 | 86.6 | 93.9 | 92.2 | 721 |
+| `section` | `text` | 62.5 | 87.1 | 90.9 | 95.4 | 73.3 | 75.2 | 84.6 | 91.1 | 89.6 | 596 |
+| `section` | `header` + `text` | 64.0 | 89.6 | 94.4 | 96.7 | 75.4 | 76.5 | 88.3 | 94.2 | 91.4 | 599 |
 
 By question type, with the header indexed:
 
 | Type | Questions | `paragraph` hit@1 | `paragraph` hit@5 | `paragraph` hit@20 | `paragraph` in 600 words | `merged` in 600 words | `section` in 600 words |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `fact` | 200 | 80.0 | 96.5 | 100.0 | 98.0 | 95.5 | 95.5 |
-| `definition` | 64 | 53.1 | 76.6 | 90.6 | 85.9 | 54.7 | 70.3 |
-| `clause_selection` | 38 | 76.3 | 97.4 | 97.4 | 97.4 | 92.1 | 89.5 |
-| `prescription` | 38 | 47.4 | 89.5 | 92.1 | 92.1 | 89.5 | 86.8 |
-| `exception` | 31 | 74.2 | 96.8 | 96.8 | 96.8 | 93.5 | 96.8 |
-| `table` | 24 | 29.2 | 79.2 | 83.3 | 75.0 | 83.3 | 75.0 |
+| `fact` | 200 | 79.5 | 96.5 | 100.0 | 98.0 | 95.5 | 95.0 |
+| `definition` | 64 | 53.1 | 76.6 | 90.6 | 87.5 | 54.7 | 68.8 |
+| `clause_selection` | 38 | 76.3 | 97.4 | 97.4 | 97.4 | 89.5 | 89.5 |
+| `prescription` | 38 | 47.4 | 92.1 | 92.1 | 92.1 | 89.5 | 86.8 |
+| `exception` | 31 | 71.0 | 96.8 | 96.8 | 96.8 | 93.5 | 96.8 |
+| `table` | 24 | 29.2 | 83.3 | 83.3 | 75.0 | 79.2 | 75.0 |
 
 What the numbers say:
 
-- The header helps every strategy, by 3 to 5 points at hit@5. It helps `paragraph` most, where a chunk often does not name its own topic.
-- At the same k the three strategies are close: 91.6, 90.6 and 90.1 at hit@5. At the same amount of text `paragraph` is ahead, 93.9 against 87.1 and 88.9 within 600 words. By 1,200 words the gap is down to a point and a half.
-- Definitions are most of that gap: 20 of the 27 questions `merged` loses within 600 words, and 10 of the 20 `section` loses. A definition is a short paragraph. As a chunk of its own it ranks first for 34 of the 64 questions. Merged with its neighbours it ranks first for 18.
+- The header helps every strategy, by 2.5 to 5 points at hit@5. It helps `paragraph` most, where a chunk often does not name its own topic.
+- At the same k the three strategies are close: 92.2, 90.6 and 89.6 at hit@5. At the same amount of text `paragraph` is ahead, 94.2 against 86.6 and 88.3 within 600 words. By 1,200 words the gap is down to a point and a half.
+- Definitions are most of that gap: 21 of the 32 questions `merged` loses within 600 words, and 12 of the 23 `section` loses. A definition is a short paragraph. As a chunk of its own it ranks first for 34 of the 64 questions. Merged with its neighbours it ranks first for 18.
 - Facts and exceptions are close to solved for BM25. The misses are in definitions, tables and prescriptions.
 - When BM25 finds the section it nearly always finds the paragraph too. Section hit@5 is only 2 points above hit@5, so the misses are mostly the wrong section, not the wrong paragraph.
 
@@ -420,7 +420,7 @@ What the numbers say:
 
 **`paragraph` being ahead is not a reason to pick it yet.** The gold set leans towards `paragraph` (see "Gold passages" above). The choice waits for the dense runs.
 
-**A miss is not always a retrieval failure.** Each question has one labeled passage, and other text may answer it too, so the scores are a lower bound. And some questions are simply bad. "What is the total dollar amount for the offers in column C?" cannot be answered without already looking at the table. With `paragraph` and the header, 15 questions have no hit in the top 20 (6 definitions, 4 tables, 3 prescriptions, 1 clause, 1 exception), and 8 questions are missed by all six runs. `ranks.jsonl` shows which. Those should be read and fixed in the gold set before any retriever is tuned to catch them.
+**A miss is not always a retrieval failure.** Each question has one labeled passage, and other text may answer it too, so the scores are a lower bound. And some questions are simply bad. "What is the total dollar amount for the offers in column C?" cannot be answered without already looking at the table. With `paragraph` and the header, 15 questions have no hit in the top 20 (6 definitions, 4 tables, 3 prescriptions, 1 clause, 1 exception), and 7 questions are missed by all six runs. `ranks.jsonl` shows which. Those should be read and fixed in the gold set before any retriever is tuned to catch them.
 
 ### Scorer checks
 
@@ -488,43 +488,43 @@ Percent of the 395 dev questions. First `paragraph` chunks with the header, wher
 
 | Retriever | hit@1 | hit@5 | hit@20 | MRR@20 | in 300 words | in 600 words | in 1,200 words |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| BM25 | 68.6 | 91.6 | 96.2 | 78.3 | 85.1 | 93.9 | 95.4 |
+| BM25 | 68.1 | 92.2 | 96.2 | 78.2 | 85.1 | 94.2 | 95.4 |
 | Dense, Voyage | 84.3 | 99.0 | 100.0 | 91.2 | 94.9 | 99.2 | 99.8 |
 | Dense, Cohere | 81.5 | 98.0 | 99.8 | 88.7 | 93.4 | 98.0 | 99.2 |
 | Dense, Gemini | 80.5 | 97.5 | 99.2 | 88.1 | 92.7 | 97.5 | 99.0 |
 | Dense, Qwen | 77.2 | 96.0 | 99.0 | 85.3 | 91.4 | 95.7 | 98.5 |
-| Hybrid, Voyage | 78.2 | 97.2 | 99.5 | 87.1 | 92.4 | 98.2 | 99.5 |
-| Hybrid, Cohere | 77.0 | 96.0 | 99.0 | 85.5 | 91.1 | 96.5 | 99.0 |
-| Hybrid, Gemini | 77.0 | 95.7 | 99.5 | 85.9 | 92.7 | 97.0 | 98.7 |
-| Hybrid, Qwen | 75.2 | 96.5 | 98.7 | 84.5 | 91.4 | 97.2 | 99.2 |
+| Hybrid, Voyage | 77.5 | 97.5 | 99.5 | 86.7 | 92.4 | 98.2 | 99.8 |
+| Hybrid, Cohere | 76.5 | 96.2 | 99.2 | 85.3 | 91.9 | 96.7 | 99.2 |
+| Hybrid, Gemini | 76.5 | 96.2 | 99.8 | 85.6 | 92.4 | 97.0 | 99.0 |
+| Hybrid, Qwen | 73.9 | 96.7 | 98.7 | 83.8 | 91.4 | 97.2 | 99.2 |
 
 Hit within 600 words for each chunk strategy, header indexed:
 
 | Retriever | `paragraph` | `merged` | `section` |
 | --- | --- | --- | --- |
-| BM25 | 93.9 | 87.1 | 88.9 |
+| BM25 | 94.2 | 86.6 | 88.3 |
 | Dense, Voyage | 99.2 | 97.2 | 98.2 |
 | Dense, Cohere | 98.0 | 93.7 | 96.0 |
 | Dense, Gemini | 97.5 | 91.6 | 92.9 |
 | Dense, Qwen | 95.7 | 87.1 | 90.4 |
 | Dense, mean of the four | 97.6 | 92.4 | 94.4 |
-| Hybrid, Voyage | 98.2 | 95.2 | 96.2 |
-| Hybrid, Cohere | 96.5 | 92.7 | 93.9 |
-| Hybrid, Gemini | 97.0 | 92.4 | 94.4 |
-| Hybrid, Qwen | 97.2 | 90.6 | 93.4 |
-| Hybrid, mean of the four | 97.2 | 92.7 | 94.5 |
+| Hybrid, Voyage | 98.2 | 95.2 | 96.0 |
+| Hybrid, Cohere | 96.7 | 92.7 | 93.9 |
+| Hybrid, Gemini | 97.0 | 92.7 | 94.9 |
+| Hybrid, Qwen | 97.2 | 90.1 | 93.4 |
+| Hybrid, mean of the four | 97.3 | 92.7 | 94.6 |
 
 Hit within 600 words by question type, `paragraph` with the header:
 
 | Retriever | `fact` | `definition` | `clause_selection` | `prescription` | `exception` | `table` |
 | --- | --- | --- | --- | --- | --- | --- |
-| BM25 | 98.0 | 85.9 | 97.4 | 92.1 | 96.8 | 75.0 |
+| BM25 | 98.0 | 87.5 | 97.4 | 92.1 | 96.8 | 75.0 |
 | Dense, Voyage | 99.5 | 100.0 | 100.0 | 94.7 | 100.0 | 100.0 |
 | Dense, Cohere | 100.0 | 96.9 | 100.0 | 89.5 | 100.0 | 91.7 |
 | Dense, Gemini | 98.0 | 98.4 | 100.0 | 92.1 | 100.0 | 91.7 |
 | Dense, Qwen | 98.0 | 96.9 | 100.0 | 86.8 | 96.8 | 79.2 |
 | Hybrid, Voyage | 99.0 | 96.9 | 100.0 | 97.4 | 96.8 | 95.8 |
-| Hybrid, Cohere | 99.5 | 93.8 | 97.4 | 89.5 | 96.8 | 87.5 |
+| Hybrid, Cohere | 99.5 | 93.8 | 97.4 | 92.1 | 96.8 | 87.5 |
 | Hybrid, Gemini | 99.0 | 96.9 | 97.4 | 94.7 | 96.8 | 83.3 |
 | Hybrid, Qwen | 99.0 | 95.3 | 100.0 | 92.1 | 96.8 | 91.7 |
 
@@ -532,52 +532,52 @@ With 395 questions one point is only four questions, so I also compared runs que
 
 | First run | Second run | Only the first | Only the second | Sign test p |
 | --- | --- | --- | --- | --- |
-| BM25 | Dense, Voyage | 2 | 23 | < 0.0001 |
+| BM25 | Dense, Voyage | 2 | 22 | < 0.0001 |
 | Dense, Voyage | Dense, Cohere | 6 | 1 | 0.13 |
 | Dense, Voyage | Dense, Gemini | 7 | 0 | 0.016 |
 | Dense, Voyage | Dense, Qwen | 14 | 0 | 0.0001 |
-| Dense, Voyage | Hybrid, Voyage | 6 | 2 | 0.29 |
-| Dense, Cohere | Hybrid, Cohere | 8 | 2 | 0.11 |
+| Dense, Voyage | Hybrid, Voyage | 7 | 3 | 0.34 |
+| Dense, Cohere | Hybrid, Cohere | 8 | 3 | 0.23 |
 | Dense, Gemini | Hybrid, Gemini | 7 | 5 | 0.77 |
 | Dense, Qwen | Hybrid, Qwen | 3 | 9 | 0.15 |
-| Hybrid, Voyage, `paragraph` | Hybrid, Voyage, `section` | 8 | 0 | 0.008 |
-| Hybrid, Cohere, `paragraph` | Hybrid, Cohere, `section` | 11 | 1 | 0.006 |
-| Hybrid, Gemini, `paragraph` | Hybrid, Gemini, `section` | 12 | 2 | 0.013 |
+| Hybrid, Voyage, `paragraph` | Hybrid, Voyage, `section` | 9 | 0 | 0.004 |
+| Hybrid, Cohere, `paragraph` | Hybrid, Cohere, `section` | 11 | 0 | 0.001 |
+| Hybrid, Gemini, `paragraph` | Hybrid, Gemini, `section` | 10 | 2 | 0.039 |
 | Hybrid, Qwen, `paragraph` | Hybrid, Qwen, `section` | 16 | 1 | 0.0003 |
 | Dense, Voyage, with header | Dense, Voyage, `text` only | 5 | 1 | 0.22 |
 | Dense, Voyage | Hybrid, Qwen | 9 | 1 | 0.02 |
 
 I made 19 of these comparisons, and the rest are in `scores.json`. With that many, a p of 0.02 on its own does not prove much.
 
-Dense beat BM25 by more than I expected. Voyage ranks the passage first for 84.3% of the questions, BM25 for 68.6%. Within 600 words Voyage finds 23 questions that BM25 misses and loses 2. The 8 questions that no BM25 run could find are all found by the dense runs, 7 of them in Voyage's top 3.
+Dense beat BM25 by more than I expected. Voyage ranks the passage first for 84.3% of the questions, BM25 for 68.1%. Within 600 words Voyage finds 22 questions that BM25 misses and loses 2. The 7 questions that no BM25 run could find are all found by the dense runs, and all 7 are in Voyage's top 3.
 
 Between the models, Voyage is first on every metric in the first table. Cohere and Gemini are close behind and close to each other, and Qwen is last. Voyage against Qwen is 14 questions to 0, so that gap is real. Voyage against Cohere is 6 to 1, which could still be luck.
 
-The surprise was the fusion. I had assumed hybrid would beat dense, and it did not. At hit@1 the hybrid run is worse than the dense run for all four models: by 6.1 points for Voyage, 4.5 for Cohere, 3.5 for Gemini and 2.0 for Qwen. For Voyage, 48 questions lost their first place and 24 gained it (p = 0.006). Within 600 words hybrid is lower for three models and higher only for Qwen, though none of those four gaps is outside chance.
+The surprise was the fusion. I had assumed hybrid would beat dense, and it did not. At hit@1 the hybrid run is worse than the dense run for all four models: by 6.8 points for Voyage, 5.1 for Cohere, 4.1 for Gemini and 3.3 for Qwen. For Voyage, 49 questions lost their first place and 22 gained it (p = 0.002). Within 600 words hybrid is lower for three models and higher only for Qwen, though none of those four gaps is outside chance.
 
 This is how reciprocal rank fusion counts, not a bug. Both runs get an equal vote, and BM25 is the weaker ranker here. A chunk that both runs have anywhere in their top 50 scores higher than a chunk that only one of them has, even if that one ranks it first. So BM25 drags the strong models down, and helps Qwen a little where Qwen is weak.
 
 `paragraph` beats `section`, and `section` beats `merged`, for every model, dense and hybrid.
 
-The header matters much less to an embedding model than it did to BM25. For Voyage it adds 0.5 to 1.8 points within 600 words, and at hit@1 it goes either way. For BM25 it was worth 3.6 to 5.8 points.
+The header matters much less to an embedding model than it did to BM25. For Voyage it adds 0.5 to 1.8 points within 600 words, and at hit@1 it goes either way. For BM25 it was worth 3.8 to 5.6 points.
 
 ### Decisions
 
-For the chunk strategy I am going with `paragraph`. Within 600 words it is ahead for every model, dense and hybrid. On the hybrid runs it averages 97.2, against 94.5 for `section` and 92.7 for `merged`. Question by question, `paragraph` finds 8 to 16 questions that `section` misses and loses 0 to 2.
+For the chunk strategy I am going with `paragraph`. Within 600 words it is ahead for every model, dense and hybrid. On the hybrid runs it averages 97.3, against 94.6 for `section` and 92.7 for `merged`. Question by question, `paragraph` finds 9 to 16 questions that `section` misses and loses 0 to 2.
 
 If it had been close I would have taken `section`. A bigger chunk gives the answering model more context, and my gold set favours `paragraph`, so a small lead would not have convinced me. A lead of 2.7 points, about 11 questions, that all four models agree on is enough.
 
 I also checked that no question type falls apart under `paragraph`, the way definitions did under `merged` with BM25. None does. The weakest cells of the hybrid runs are tables and prescriptions, at 83 to 97%, and the other two strategies do no better there, apart from Gemini on tables (2 questions of 24).
 
-I would not call it a big win. For Voyage, the best model, the gap is 2.0 points with fusion and 1.0 without.
+I would not call it a big win. For Voyage, the best model, the gap is 2.3 points with fusion and 1.0 without.
 
 The embedding model I have not decided yet, because it depends on whether BM25 stays in.
 
 On dense retrieval alone Voyage is the clear pick. It is the best run in the whole table: 99.2 within 600 words and 84.3 at hit@1. Cohere and Gemini are 1.2 and 1.7 points behind within 600 words. Qwen is 3.5 behind and loses to Voyage 14 questions to 0.
 
-Fused with BM25 the models move together. The four hybrid runs are at 98.2, 97.2, 97.0 and 96.5, which is 7 questions from first to last, and Qwen costs a twelfth of what Voyage and Cohere cost. For a hybrid system Qwen would be the sensible choice.
+Fused with BM25 the models move together. The four hybrid runs are at 98.2, 97.2, 97.0 and 96.7, which is 6 questions from first to last, and Qwen costs a twelfth of what Voyage and Cohere cost. For a hybrid system Qwen would be the sensible choice.
 
-But hybrid as it stands is the weaker system. Dense Voyage beats hybrid Qwen 9 questions to 1 within 600 words, and 84.3 against 75.2 at hit@1.
+But hybrid as it stands is the weaker system. Dense Voyage beats hybrid Qwen 9 questions to 1 within 600 words, and 84.3 against 73.9 at hit@1.
 
 So `paragraph` is settled. For the model it is Voyage if I go dense only, and Qwen if I keep BM25 fused in the way it is now. I have the vectors of both on disk, so either way I do not pay again.
 
@@ -708,22 +708,20 @@ uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output 
 
 | Style | Questions | hit@1 | hit@5 | hit@20 | Plain hit@1 | Plain hit@5 | Plain hit@20 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `cited` | 25 | 60.0 | 92.0 | 100.0 | 72.0 | 100.0 | 100.0 |
-| `keyword` | 25 | 80.0 | 96.0 | 100.0 | 72.0 | 88.0 | 92.0 |
-| `summary` | 21 | 33.3 | 61.9 | 90.5 | 81.0 | 100.0 | 100.0 |
-| All | 71 | 59.2 | 84.5 | 97.2 | 74.6 | 95.8 | 97.2 |
+| `cited` | 25 | 76.0 | 100.0 | 100.0 | 68.0 | 100.0 | 100.0 |
+| `keyword` | 25 | 80.0 | 96.0 | 100.0 | 72.0 | 88.0 | 96.0 |
+| `summary` | 21 | 33.3 | 61.9 | 90.5 | 85.7 | 100.0 | 100.0 |
+| All | 71 | 64.8 | 87.3 | 97.2 | 74.6 | 95.8 | 98.6 |
 
-The scorer has no table by style yet. I counted these from `data/eval/hard/ranks.jsonl`, where the style is the start of the id.
+The scorer prints the hard columns, by style. The plain columns I counted from the BM25 run on `gold.jsonl`.
 
-`summary` does what it was made for. BM25 puts the passage first for 7 of 21 questions, against 17 of 21 for the plain wording.
+`summary` does what it was made for. BM25 puts the passage first for 7 of 21 questions, against 18 of 21 for the plain wording.
 
-`keyword` is not harder for BM25. It is a little easier, which fits the overlap table: these queries are mostly words out of the passage. Whether they trouble the embedding models I have not measured.
+`keyword` is not harder for BM25. It is a little easier, which fits the overlap table: these queries are mostly words out of the passage.
 
-`cited` surprised me. The number is in the chunk header, and BM25 still does worse than on the plain question. Without the header it finds 12 of 25 first. I have not looked into why yet.
+`cited` surprised me the first time. The number is in the chunk header, and BM25 still did worse than on the plain question: 15 of 25 first, where the table now has 19. My tokenizer cut the number into pieces. The table is from the fixed one, see "The BM25 tokenizer" at the end. Without the header BM25 finds 12 of 25 first.
 
 The second labels matter even for the plain questions. With one label each, BM25 has 50 of these 71 first. With the second labels it has 53.
-
-The dense and hybrid runs on this set are the next step.
 
 ### Limits
 
@@ -732,4 +730,116 @@ The dense and hybrid runs on this set are the next step.
 - A keyword query fits more than one passage more often than a full question does. A second passage is labeled only where the review found one, so a miss on a `keyword` query is less sure to be a wrong answer.
 - A `cited` question on a `fact` or `exception` passage names the section, but the label is one paragraph of it. The section hit (`sec@5`) is the looser reading.
 - These are the passages of `gold.jsonl` again. The two files are not independent samples, so do not add them up into one score.
+
+## Dense and hybrid on the harder questions
+
+The same 36 runs as before, on the 71 hard dev questions.
+
+### Steps
+
+```bash
+uv run search_bm25.py --gold data/gold/hard.jsonl --output data/runs/hard
+uv run search_dense.py --gold data/gold/hard.jsonl --output data/runs/hard
+uv run fuse_runs.py --runs data/runs/hard
+uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+```
+
+The chunk vectors are in the cache from the first round, so only the 71 questions are embedded. That is two requests per model and costs next to nothing.
+
+The questions in `hard.jsonl` have a `style`, and `score_runs.py` adds a table by style when it sees one. The scores are in `data/eval/hard/scores.json` and the rank of every question in `data/eval/hard/ranks.jsonl`.
+
+### Results
+
+`paragraph` with header, percent of 71 questions. One question is 1.4 points.
+
+| Retriever | hit@1 | hit@5 | hit@20 | MRR | In 600 words |
+| --- | --- | --- | --- | --- | --- |
+| BM25 | 64.8 | 87.3 | 97.2 | 75.5 | 91.5 |
+| Dense, Voyage | 78.9 | 97.2 | 100.0 | 85.8 | 98.6 |
+| Dense, Cohere | 76.1 | 91.5 | 94.4 | 82.6 | 94.4 |
+| Dense, Gemini | 84.5 | 95.8 | 100.0 | 89.5 | 94.4 |
+| Dense, Qwen | 64.8 | 88.7 | 93.0 | 75.4 | 93.0 |
+| Hybrid, Voyage | 76.1 | 97.2 | 100.0 | 85.3 | 97.2 |
+| Hybrid, Cohere | 73.2 | 95.8 | 100.0 | 82.7 | 95.8 |
+| Hybrid, Gemini | 78.9 | 98.6 | 100.0 | 87.4 | 100.0 |
+| Hybrid, Qwen | 70.4 | 95.8 | 100.0 | 81.0 | 97.2 |
+
+The overall numbers hide what happens. By style, each cell is the number of questions with the passage first, then the number with it within 600 words:
+
+| Retriever | `cited` (25 questions) | `keyword` (25) | `summary` (21) |
+| --- | --- | --- | --- |
+| BM25 | 19 / 25 | 20 / 24 | 7 / 16 |
+| Dense, Voyage | 18 / 25 | 18 / 24 | 20 / 21 |
+| Dense, Cohere | 15 / 21 | 20 / 25 | 19 / 21 |
+| Dense, Gemini | 18 / 23 | 22 / 23 | 20 / 21 |
+| Dense, Qwen | 9 / 20 | 20 / 25 | 17 / 21 |
+| Hybrid, Voyage | 21 / 25 | 20 / 25 | 13 / 19 |
+| Hybrid, Cohere | 17 / 25 | 22 / 25 | 13 / 18 |
+| Hybrid, Gemini | 18 / 25 | 24 / 25 | 14 / 21 |
+| Hybrid, Qwen | 16 / 25 | 21 / 25 | 13 / 19 |
+
+The three styles pull in different directions.
+
+On `summary` questions the wording does not matter to an embedding model. Voyage and Gemini put 20 of 21 passages first, and BM25 puts 7 first. Fusing the two with equal weight throws most of that away: Voyage goes from 20 to 13. This is the same effect as on the plain questions, only larger.
+
+On `cited` questions the models are far apart. Voyage and Gemini have 18 of 25 first, Cohere 15 and Qwen 9. BM25 has 19, more than any of them. Within 600 words BM25 and Voyage find all 25, and Qwen finds 20. Here fusion helps. Voyage goes from 18 to 21 first, Qwen from 9 to 16, and all four hybrid runs have all 25 within 600 words.
+
+The clearest case is a question that is only a number. Six of the `cited` questions read "When must 52.215-19 be inserted in solicitations or contracts?", and the answer is in the paragraph that prescribes the clause, in another part of the FAR. The rank of that paragraph for each of the six:
+
+| Retriever | Ranks |
+| --- | --- |
+| BM25 | 4, 1, 1, 1, 1, 2 |
+| Dense, Voyage | 5, 3, 3, 1, 5, 1 |
+| Dense, Gemini | 6, 10, 1, 1, 14, 3 |
+| Dense, Cohere | none, none, 7, 7, none, 3 |
+| Dense, Qwen | none, none, 6, none, none, 3 |
+| Hybrid, Voyage | 1, 1, 1, 1, 1, 2 |
+| Hybrid, Qwen | 7, 3, 1, 3, 2, 2 |
+
+"None" is not in the top 50. Cohere and Qwen mostly cannot find a paragraph from a clause number. Voyage gets close, BM25 has four of six first, and the two together have five. This is the case I kept BM25 for, and here fusion is better than either half.
+
+On `keyword` queries everything is close, 18 to 22 of 25 first, BM25 included. Fusion adds one or two questions for every model.
+
+So for Voyage, equal-weight fusion gains 3 questions on `cited`, 2 on `keyword` and loses 7 on `summary`. Neither "always fuse" nor "never fuse" is right. BM25 should count when the question has a number in it and count little when it does not.
+
+Gemini does better here than on the plain questions, where it was third. It has the most passages first (60 of 71, Voyage 56), and its hybrid run is the only one with every question within 600 words. Voyage is still ahead within 600 words without fusion, 70 of 71. Qwen is the weakest dense model on this set, with 46 first.
+
+`paragraph` holds up within 600 words. The four dense runs average 95.1, against 92.6 for `section` and 90.5 for `merged`. The hybrid runs average 97.5, 95.1 and 90.1. At hit@1 `section` is ahead for every dense model, by 1 to 4 questions, and for every hybrid run, by 2 to 6. For dense Cohere, Gemini and Qwen the gain is on `cited` questions. Such a question names a section, and a chunk that holds more of the section is less often the wrong paragraph of it.
+
+For `cited` questions the header is where the number is. Without it Voyage has 12 of 25 first and 21 within 600 words, down from 18 and 25.
+
+### The BM25 tokenizer
+
+My first `search_bm25.py` split on everything that is not a letter or a digit, so `52.216-8` became `52`, `216` and `8`. `52` is in the header of every chunk of part 52, `216` matches all the 52.216 clauses, and `8` is everywhere. The number as a whole never counted.
+
+With that tokenizer BM25 did not put the passage first for 10 of the 25 `cited` questions:
+
+- For 4, the number did not pin the clause, and another clause or an unrelated section was first. 52.216-9 ranked above 52.216-8.
+- For 3, another paragraph of the right section was first. The question names the section and the label is one paragraph.
+- For 3 "when must it be inserted" questions, the clause itself or another prescription was first.
+
+Now a number of the form `52.216-8`, `15.404-4` or `2.101` stays one token. It is one line in `search_bm25.py`. BM25 alone, `paragraph` with header, before and after:
+
+| Questions | First, split | First, whole | In top 5, split | In top 5, whole |
+| --- | --- | --- | --- | --- |
+| `cited`, 25 | 15 | 19 | 23 | 25 |
+| `keyword`, 25 | 20 | 20 | 24 | 24 |
+| `summary`, 21 | 7 | 7 | 13 | 13 |
+| Plain dev, 395 | 271 | 269 | 362 | 364 |
+
+It fixes three of the first four and one of the prescriptions. The three "right section, other paragraph" misses are still there, and a tokenizer cannot fix those.
+
+The plain questions hardly move, because none of them has a number in it. BM25 loses two at hit@1 and gains two in the top 5. The hybrid runs on the plain questions lose 0.5 to 1.3 points at hit@1 and move by one question at most within 600 words. On the hard questions hybrid Voyage goes from 52 to 54 first, hybrid Cohere from 49 to 52, hybrid Gemini from 55 to 56, and hybrid Qwen stays at 50.
+
+I reran every BM25 and hybrid run after the change. All numbers in this README are from the tokenizer that keeps the number whole.
+
+### How far to trust this
+
+71 questions is not many. Within 600 words no pair of runs I compared is far enough apart to rule out chance. The closest to it are dense Voyage against BM25, 6 questions to 1, and hybrid Gemini against dense Gemini, 4 to 0 (p = 0.13 for both). The differences by style are larger, but each style has 21 to 25 questions.
+
+The `summary` loss from fusion is overstated. Those questions were filtered to share few words with the passage, which is the worst case for BM25. The direction is the same as on the plain questions, where fusion lowered hit@1 for all four models.
+
+A `cited` question on a `fact` passage is scored against one paragraph, and three of BM25's six misses are the right section with the wrong paragraph first. A user who typed the section number would probably be content.
+
+Nothing here was run on `test`.
 
