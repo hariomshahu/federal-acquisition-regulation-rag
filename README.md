@@ -194,3 +194,139 @@ It is not balanced by part. 12 of the 51 parts have no question in `test`. Most 
 - The questions were written by a model and nobody has reviewed them yet. `review_sample.md` is there for a spot check.
 - Every question is answered by a single passage. Nothing in this set needs two sections to answer.
 - Clause pairs came out at 48 of 50 and exceptions at 39 of 40. The script tries at most 1.6 passages per question wanted, and those two types ran out of tries.
+
+## Chunking
+
+`chunk_far.py` cuts the parsed sections into chunks in three ways. Which one gets used is decided in the next step, by scoring all three against the gold set.
+
+### Steps
+
+```bash
+uv run chunk_far.py                      # all three
+uv run chunk_far.py --strategy merged    # one of them
+```
+
+Exit status is 1 if an integrity check fails.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/chunks/paragraph.jsonl` | One chunk per top-level paragraph |
+| `data/chunks/merged.jsonl` | Short neighbouring paragraphs joined |
+| `data/chunks/section.jsonl` | Short sections whole, long ones by paragraph |
+| `data/chunks/chunk_report.json` | Sizes, integrity checks, gold-set coverage |
+
+Only the report is in git. The `.jsonl` files are 10 to 14 MB each and rebuild in seconds.
+
+### Strategies
+
+| Strategy | A chunk is | Chunks | Median words | 90th pct | 99th pct | Under 20 words |
+| --- | --- | --- | --- | --- | --- | --- |
+| `paragraph` | A top-level paragraph, `(a)`, with everything nested under it | 13,580 | 46 | 175 | 278 | 2,713 |
+| `merged` | Neighbouring `paragraph` chunks of a section, joined while they stay within 200 words | 6,954 | 141 | 222 | 286 | 156 |
+| `section` | The whole section if it has 300 words or fewer, otherwise as in `paragraph` | 9,721 | 72 | 222 | 289 | 1,167 |
+
+`paragraph` is the unit the FAR itself uses. `(a)` with its sub-paragraphs is one rule, and it is what a citation points at. The trouble is the small ones: a fifth of the chunks are under 20 words (`(a) Definitions.`, `(b) [Reserved]`, signature lines), and there is not much in those to embed.
+
+`merged` joins neighbours up to 200 words, which gets rid of nearly all the tiny chunks. In exchange, a chunk can now hold two or three rules that have nothing to do with each other.
+
+`section` works because FAR sections are short. 2,263 of the 3,114 sections with text have 300 words or fewer. A section is about one thing and has a title, so when it fits it goes in whole. The longer ones are chunked as in `paragraph`.
+
+A fixed-size sliding window was left out. The parser already gives the paragraph boundaries, so there is no reason to cut in the middle of one.
+
+### Limits
+
+Three constants at the top of the script. None is tuned. That can wait until one strategy has won, and then on `dev` only.
+
+| Setting | Value | Where it comes from |
+| --- | --- | --- |
+| `MAX_WORDS` | 300 | About 400 tokens at 1.3 tokens per word, so a chunk plus its header should fit a 512-token embedding model. The 1.3 is a guess. Check with the real tokenizer once a model is picked. |
+| `MERGE_WORDS` | 200 | About four `paragraph` chunks of median size. |
+| `LEAD_IN_WORDS` | 80 | A lead-in is repeated in every piece below it, so it has to stay small. 80 is about a quarter of a full chunk. |
+
+### Rules
+
+The same for all three strategies:
+
+- A chunk stays inside one section.
+- `paragraph` and `merged` keep an alternate apart from the basic clause. An alternate replaces paragraphs of the clause, so a mixed chunk would hold two versions of `(b)`. `section` does put them together when the clause and its alternate fit in 300 words (14 sections).
+- The clause title line, `(End of clause)`, tables and figures go with the chunk before them. A heading on its own line (`Recitals`) goes with the paragraph after it.
+- The 382 sections without text give no chunks. Everything else is chunked, alternates included.
+- The section title is not in `text`. It sits in `header`, and the indexing step decides whether to prepend it.
+
+Counted this way there are 12,831 top-level paragraphs. The parsing section says 14,059 because there every clause title line, end line and heading counts as one of its own.
+
+### Long paragraphs
+
+381 top-level paragraphs are over 300 words. Each is cut between its sub-paragraphs into pieces of about the same size. If a sub-paragraph is still too long, the same is done one level down.
+
+The pieces after the first get the lead-in on top again. `(12) When using the Governmentwide commercial purchase card ...` says little without `(a) General.` above it. Up to 80 words of lead-in are repeated, nearest level first.
+
+Two kinds of block have no sub-paragraphs to cut between:
+
+- 7 tables. These are cut between rows, with the caption and header rows repeated in every piece. The paragraph before the table is not repeated, because it is often about something else.
+- 5 plain paragraphs. These are cut at sentence ends.
+
+All of this gives 1,130 pieces, 664 with a lead-in. The repeated text comes to 13,653 words, 1.5% of the total.
+
+### Chunk format
+
+```json
+{
+  "chunk_id": "paragraph:16.505:6",
+  "strategy": "paragraph",
+  "section_number": "16.505",
+  "section_id": "FAR_16_505",
+  "part": 16,
+  "kind": "section",
+  "alternate": null,
+  "url": "https://www.acquisition.gov/far/16.505",
+  "header": "Part 16 Types of Contracts > Subpart 16.5 Indefinite-Delivery Contracts > 16.505 Ordering",
+  "text": "(a) General.\n\n(12) When using the Governmentwide commercial purchase card as a method of payment, orders at or below the micro-purchase threshold are exempt from verification in the System for Award Management as to whether the contractor has a delinquent debt subject to collection under the Treasury Offset Program (TOP).",
+  "word_count": 50,
+  "paths": ["(a)(12)"],
+  "block_ids": ["FAR_16_505__d1045e318"],
+  "context_block_ids": ["FAR_16_505__d1045e10"],
+  "partial": false
+}
+```
+
+- `block_ids`: the blocks this chunk owns. The gold hit rule matches on these.
+- `context_block_ids`: the repeated lead-ins, here `(a) General.`. They are in `text`, but do not count them as hits. That block is owned by another chunk.
+- `partial`: true for the 45 chunks that hold only a piece of a block (a table cut between rows, a paragraph cut at a sentence end).
+- `alternate`: `null` for the basic text, and also for a `section` chunk that holds both.
+- `word_count`: words in `text`. `header` is not counted.
+
+### Integrity checks
+
+Checked on every run. All three strategies pass.
+
+- Every block is owned by exactly one chunk. A block that was cut is owned by its pieces 1 to n, none missing.
+- Per section, the chunks without the repeated text add up to the section text again, whitespace aside.
+- No chunk is over 300 words.
+
+### Gold passages
+
+Where the 495 gold passages land:
+
+| Strategy | Passage inside one chunk | Passage is exactly one chunk | Median words of the chunk holding it |
+| --- | --- | --- | --- |
+| `paragraph` | 442 | 393 | 59 |
+| `merged` | 482 | 99 | 155 |
+| `section` | 478 | 234 | 107 |
+
+Every gold `block_id` is in all three files.
+
+Keep two things in mind when the strategies get compared.
+
+The gold set leans towards `paragraph`. Most passages were sampled as top-level paragraphs, so 393 of them are exactly one `paragraph` chunk. A question written for one paragraph is easiest to match with a chunk that is that paragraph and nothing else.
+
+Bigger chunks get hits more easily. A chunk is a hit if it holds one gold block, whatever else is in it. The average `merged` chunk is about twice the size of the average `paragraph` chunk (136 against 70 words), so the top 5 of `merged` return twice the text.
+
+So recall@k at the same k is not a fair comparison. Compare at about the same amount of retrieved text (top 10 `paragraph` against top 5 `merged`) and break the scores down by question type.
+
+Two notes for the scorer:
+
+- `clause_selection` is scored by section, not by block. The 48 clause passages that are not "inside one chunk" under `paragraph` therefore mean nothing.
+- Under `paragraph`, five more passages are spread over several chunks: three tables cut between rows (`4.1603`, `42.1503`, `53.300`) and two prescriptions whose paragraph was split (`47.207-6`, `23.109`). Any of those chunks is a hit. For the tables, `answer_span` shows which piece has the answer.

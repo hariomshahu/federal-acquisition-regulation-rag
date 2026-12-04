@@ -1,0 +1,222 @@
+{
+ "fac_number": "2026-01",
+ "effective_date": "2026-03-13",
+ "settings": {
+  "max_words": 300,
+  "merge_words": 200,
+  "lead_in_words": 80
+ },
+ "source": {
+  "sections_with_text": 3114,
+  "sections_without_text": 382,
+  "blocks": 31420,
+  "words": 930528,
+  "top_level_paragraphs": 12831,
+  "top_level_paragraphs_over_max_words": 381,
+  "sections_within_max_words": 2263
+ },
+ "gold_questions": 495,
+ "strategies": {
+  "paragraph": {
+   "chunks": 13580,
+   "words": {
+    "count": 13580,
+    "total": 944181,
+    "mean": 69.5,
+    "median": 46,
+    "p90": 175,
+    "p99": 278,
+    "max": 300
+   },
+   "repeated_words": 13653,
+   "under_20_words": 2713,
+   "one_chunk_sections": 724,
+   "splits": {
+    "chunks_from_split_paragraphs": 1130,
+    "chunks_with_lead_in": 664,
+    "blocks_cut_inside": {
+     "table": 7,
+     "paragraph": 5
+    }
+   },
+   "checks": {
+    "blocks_not_owned_once": [],
+    "text_conservation_failures": [],
+    "over_max_words": []
+   },
+   "gold": {
+    "passages": 495,
+    "in_one_chunk": 442,
+    "exactly_one_chunk": 393,
+    "block_ids_not_found": [],
+    "median_words_of_holding_chunk": 59.0,
+    "by_type": {
+     "table": {
+      "passages": 30,
+      "in_one_chunk": 27,
+      "exactly_one_chunk": 2
+     },
+     "definition": {
+      "passages": 80,
+      "in_one_chunk": 80,
+      "exactly_one_chunk": 79
+     },
+     "clause_selection": {
+      "passages": 48,
+      "in_one_chunk": 0,
+      "exactly_one_chunk": 0
+     },
+     "prescription": {
+      "passages": 48,
+      "in_one_chunk": 46,
+      "exactly_one_chunk": 34
+     },
+     "exception": {
+      "passages": 39,
+      "in_one_chunk": 39,
+      "exactly_one_chunk": 37
+     },
+     "fact": {
+      "passages": 250,
+      "in_one_chunk": 250,
+      "exactly_one_chunk": 241
+     }
+    }
+   }
+  },
+  "merged": {
+   "chunks": 6954,
+   "words": {
+    "count": 6954,
+    "total": 944181,
+    "mean": 135.8,
+    "median": 141,
+    "p90": 222,
+    "p99": 286,
+    "max": 300
+   },
+   "repeated_words": 13653,
+   "under_20_words": 156,
+   "one_chunk_sections": 1847,
+   "splits": {
+    "chunks_from_split_paragraphs": 1126,
+    "chunks_with_lead_in": 664,
+    "blocks_cut_inside": {
+     "table": 7,
+     "paragraph": 5
+    }
+   },
+   "checks": {
+    "blocks_not_owned_once": [],
+    "text_conservation_failures": [],
+    "over_max_words": []
+   },
+   "gold": {
+    "passages": 495,
+    "in_one_chunk": 482,
+    "exactly_one_chunk": 99,
+    "block_ids_not_found": [],
+    "median_words_of_holding_chunk": 155,
+    "by_type": {
+     "table": {
+      "passages": 30,
+      "in_one_chunk": 27,
+      "exactly_one_chunk": 2
+     },
+     "definition": {
+      "passages": 80,
+      "in_one_chunk": 80,
+      "exactly_one_chunk": 6
+     },
+     "clause_selection": {
+      "passages": 48,
+      "in_one_chunk": 40,
+      "exactly_one_chunk": 4
+     },
+     "prescription": {
+      "passages": 48,
+      "in_one_chunk": 46,
+      "exactly_one_chunk": 12
+     },
+     "exception": {
+      "passages": 39,
+      "in_one_chunk": 39,
+      "exactly_one_chunk": 14
+     },
+     "fact": {
+      "passages": 250,
+      "in_one_chunk": 250,
+      "exactly_one_chunk": 61
+     }
+    }
+   }
+  },
+  "section": {
+   "chunks": 9721,
+   "words": {
+    "count": 9721,
+    "total": 944181,
+    "mean": 97.1,
+    "median": 72,
+    "p90": 222,
+    "p99": 289,
+    "max": 300
+   },
+   "repeated_words": 13653,
+   "under_20_words": 1167,
+   "one_chunk_sections": 2263,
+   "splits": {
+    "chunks_from_split_paragraphs": 1130,
+    "chunks_with_lead_in": 664,
+    "blocks_cut_inside": {
+     "table": 7,
+     "paragraph": 5
+    }
+   },
+   "checks": {
+    "blocks_not_owned_once": [],
+    "text_conservation_failures": [],
+    "over_max_words": []
+   },
+   "gold": {
+    "passages": 495,
+    "in_one_chunk": 478,
+    "exactly_one_chunk": 234,
+    "block_ids_not_found": [],
+    "median_words_of_holding_chunk": 107.0,
+    "by_type": {
+     "table": {
+      "passages": 30,
+      "in_one_chunk": 27,
+      "exactly_one_chunk": 2
+     },
+     "definition": {
+      "passages": 80,
+      "in_one_chunk": 80,
+      "exactly_one_chunk": 54
+     },
+     "clause_selection": {
+      "passages": 48,
+      "in_one_chunk": 36,
+      "exactly_one_chunk": 0
+     },
+     "prescription": {
+      "passages": 48,
+      "in_one_chunk": 46,
+      "exactly_one_chunk": 20
+     },
+     "exception": {
+      "passages": 39,
+      "in_one_chunk": 39,
+      "exactly_one_chunk": 25
+     },
+     "fact": {
+      "passages": 250,
+      "in_one_chunk": 250,
+      "exactly_one_chunk": 133
+     }
+    }
+   }
+  }
+ }
+}
