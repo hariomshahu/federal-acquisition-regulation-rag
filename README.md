@@ -595,7 +595,7 @@ I also would not pick a model off a leaderboard. Those ranks are measured on oth
 
 ## Harder questions
 
-94 more questions, worded in three ways that the first 495 are not. They are in their own file, `data/gold/hard.jsonl`. `gold.jsonl` and every number above are unchanged.
+89 more questions, worded in three ways that the first 495 are not. They are in their own file, `data/gold/hard.jsonl`. `gold.jsonl` and every number above are unchanged.
 
 I made them because the dev set ran out of room. All 395 questions are full sentences written from the passage, and none of them names a section.
 
@@ -609,13 +609,15 @@ uv run make_hard.py
 
 It takes about ten minutes and 150,000 tokens, so it fits in one day of Groq's free tier. If the daily limit hits anyway, it stops and resumes the way `make_gold.py` does. The replies go into the same `data/gold/cache/`.
 
+The run gives 94 questions, and 89 are left after the review below. The review was made in `hard.jsonl` and `hard_review.md` themselves, not in the script. Running the script again writes the 94 and an empty review file over them.
+
 ### Styles
 
 | Style | Dev example | Questions |
 | --- | --- | --- |
-| `cited` | What does 52.216-8 require about fee withhold limits and release? | 32 |
+| `cited` | What does 52.216-8 require about fee withhold limits and release? | 31 |
 | `keyword` | hubzone price evaluation preference 10 percent | 32 |
-| `summary` | When a vehicle lease specifies a monthly rent, how does the government calculate the daily rent charge? | 30 |
+| `summary` | When a vehicle lease specifies a monthly rent, how does the government calculate the daily rent charge? | 26 |
 
 No new passages are labeled. Each hard question is written for the passage of a question in `gold.jsonl`, and takes over its label and its split. A test passage only ever gets a test question, and every hard question can be compared with the plain question on the same passage. No passage is used for two styles.
 
@@ -631,14 +633,18 @@ The model, the judge and the other checks are those of `make_gold.py`. One thing
 
 | File | Contents |
 | --- | --- |
-| `data/gold/hard.jsonl` | The questions |
-| `data/gold/hard_rejected.jsonl` | Every dropped candidate, with the reason |
-| `data/gold/hard_report.json` | Counts by style, type and split, rejection reasons, word overlap |
-| `data/gold/hard_review.md` | All 76 dev questions next to their passage, the plain question and, for `summary`, the note |
+| `data/gold/hard.jsonl` | The questions, after the review |
+| `data/gold/hard_rejected.jsonl` | Every candidate the run dropped, with the reason |
+| `data/gold/hard_report.json` | The run: counts by style, type and split, rejection reasons, word overlap |
+| `data/gold/hard_review.md` | All 76 dev questions next to their passage, the plain question and, for `summary`, the note. Each has its verdict from the review |
 
 An item looks like one in `gold.jsonl` with two more fields. `style` is one of the three above, and `source_id` is the `gold.jsonl` question whose passage it uses. The id is `<style>-<source id>`. `question_type` is that of the source, so `score_runs.py` reads the file as it is.
 
+Seven questions have more than one entry in `relevant`. The first is the passage the question was written for. The others have `"role": "also"` and are passages that answer it just as well. A chunk from any of them is a hit.
+
 ### Results
+
+What the run gave, before the review:
 
 | Style | `fact` | `definition` | `exception` | `clause_selection` | `prescription` | Total | Dev | Test | Tried |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -653,13 +659,41 @@ Tables are left out, since a keyword query or a summary cannot point at one cell
 
 `summary` came out at 30 of 32, because two pools ran out of passages. Prescriptions on dev stopped at 4 of 5 after 24 passages: such a question can hardly avoid the words of the clause title. Exceptions on test had 3 passages left and none passed, so `summary` has no exception in `test`.
 
+### Review
+
+All 76 dev questions were checked against their passages, and the doubtful ones against the rest of the FAR. The verdicts and the notes are in `hard_review.md`.
+
+| Style | Dev | Fine | Weak, kept | Second passage labeled | Taken out |
+| --- | --- | --- | --- | --- | --- |
+| `cited` | 26 | 21 | 3 | 1 | 1 |
+| `keyword` | 25 | 19 | 3 | 3 | 0 |
+| `summary` | 25 | 16 | 2 | 3 | 4 |
+| Total | 76 | 56 | 8 | 7 | 5 |
+
+Five are out of `hard.jsonl`. Two gave their answer away in the question. In the other three, all `summary`, the plain-language note had changed the meaning and the question took the error over. One note turned a rule about lobbying payments into one about bribery. Another turned "the port depends on which U.S.-flag vessels sail there" into "you must pick a U.S.-flag vessel". This is the weak point of writing a question from a note: the judge only sees a question that the passage seems to answer.
+
+Seven are sound questions that another passage answers as well. The FAR repeats itself. The one-year deadline for a termination settlement proposal is in four termination clauses and twice in part 49, and 12.208 is 46.202-1 almost word for word. I added those passages as labels instead of dropping the questions. For every `prescription` question the opening of the clause was checked too, because some openings repeat when to use the clause. Two of the remaining ones do.
+
+The eight weak ones stay in. They are vague or clumsy, but the labeled passage is still the best answer.
+
+The 18 `test` questions were not read, so `test` stays unseen. Going by dev, one or two of them are bad or have a second passage that is not labeled.
+
+What is left:
+
+| Style | `fact` | `definition` | `exception` | `clause_selection` | `prescription` | Total | Dev | Test |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cited` | 14 | | 3 | 7 | 7 | 31 | 25 | 6 |
+| `keyword` | 16 | 6 | 4 | 3 | 3 | 32 | 25 | 7 |
+| `summary` | 19 | | 3 | | 4 | 26 | 21 | 5 |
+| Total | 49 | 6 | 10 | 10 | 14 | 89 | 71 | 18 |
+
 How much of a question is in its passage, as the median share of its content words:
 
 | Style | Hard question | Plain question, same passages |
 | --- | --- | --- |
 | `cited` | 50% | 77% |
 | `keyword` | 83% | 67% |
-| `summary` | 42% | 70% |
+| `summary` | 42% | 67% |
 
 ### A first check with BM25
 
@@ -670,30 +704,32 @@ uv run search_bm25.py --gold data/gold/hard.jsonl --output data/runs/hard
 uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
 ```
 
-`paragraph` with header, dev, percent. "Plain" is the `gold.jsonl` question on the same passage.
+`paragraph` with header, dev, percent. "Plain" is the `gold.jsonl` question on the same passage, scored against the same labels as the hard question.
 
 | Style | Questions | hit@1 | hit@5 | hit@20 | Plain hit@1 | Plain hit@5 | Plain hit@20 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `cited` | 26 | 57.7 | 88.5 | 100.0 | 69.2 | 100.0 | 100.0 |
-| `keyword` | 25 | 76.0 | 96.0 | 100.0 | 68.0 | 88.0 | 92.0 |
-| `summary` | 25 | 32.0 | 64.0 | 88.0 | 80.0 | 100.0 | 100.0 |
-| All | 76 | 55.3 | 82.9 | 96.1 | 72.4 | 96.1 | 97.4 |
+| `cited` | 25 | 60.0 | 92.0 | 100.0 | 72.0 | 100.0 | 100.0 |
+| `keyword` | 25 | 80.0 | 96.0 | 100.0 | 72.0 | 88.0 | 92.0 |
+| `summary` | 21 | 33.3 | 61.9 | 90.5 | 81.0 | 100.0 | 100.0 |
+| All | 71 | 59.2 | 84.5 | 97.2 | 74.6 | 95.8 | 97.2 |
 
 The scorer has no table by style yet. I counted these from `data/eval/hard/ranks.jsonl`, where the style is the start of the id.
 
-`summary` does what it was made for. BM25 puts the passage first for 8 of 25 questions, against 20 of 25 for the plain wording.
+`summary` does what it was made for. BM25 puts the passage first for 7 of 21 questions, against 17 of 21 for the plain wording.
 
 `keyword` is not harder for BM25. It is a little easier, which fits the overlap table: these queries are mostly words out of the passage. Whether they trouble the embedding models I have not measured.
 
-`cited` surprised me. The number is in the chunk header, and BM25 still does worse than on the plain question. Without the header it finds 12 of 26 first. I have not looked into why yet.
+`cited` surprised me. The number is in the chunk header, and BM25 still does worse than on the plain question. Without the header it finds 12 of 25 first. I have not looked into why yet.
+
+The second labels matter even for the plain questions. With one label each, BM25 has 50 of these 71 first. With the second labels it has 53.
 
 The dense and hybrid runs on this set are the next step.
 
 ### Limits
 
-- The set is small. On dev each style has 25 or 26 questions, so one question is 4 points.
+- The set is small. On dev each style has 21 to 25 questions, so one question is 4 to 5 points.
 - The `summary` numbers are tilted against BM25. Dropping questions that share words with the passage removes exactly the ones BM25 would find. Use this style to compare retrievers with each other, not to say how good BM25 is.
-- A keyword query fits more than one passage more often than a full question does, and only one passage is labeled. A miss on a `keyword` query is less sure to be a wrong answer.
+- A keyword query fits more than one passage more often than a full question does. A second passage is labeled only where the review found one, so a miss on a `keyword` query is less sure to be a wrong answer.
 - A `cited` question on a `fact` or `exception` passage names the section, but the label is one paragraph of it. The section hit (`sec@5`) is the looser reading.
 - These are the passages of `gold.jsonl` again. The two files are not independent samples, so do not add them up into one score.
 
