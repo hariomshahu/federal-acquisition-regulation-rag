@@ -1,0 +1,184 @@
+{
+ "complete": false,
+ "stopped": null,
+ "fac_number": "2026-01",
+ "effective_date": "2026-03-13",
+ "seed": 202601,
+ "target": 500,
+ "oversample": 1.6,
+ "models": {
+  "generator": "openai/gpt-oss-120b",
+  "judge": "qwen/qwen3.8-27b"
+ },
+ "api": {
+  "calls": 0,
+  "cache_hits": 1169,
+  "tokens": 0
+ },
+ "items": 495,
+ "by_type": {
+  "fact": {
+   "available": 5139,
+   "quota": 250,
+   "attempted": 313,
+   "accepted": 250
+  },
+  "definition": {
+   "available": 579,
+   "quota": 80,
+   "attempted": 85,
+   "accepted": 80
+  },
+  "clause_selection": {
+   "available": 421,
+   "quota": 50,
+   "attempted": 80,
+   "accepted": 48
+  },
+  "prescription": {
+   "available": 421,
+   "quota": 50,
+   "attempted": 61,
+   "accepted": 48
+  },
+  "exception": {
+   "available": 1061,
+   "quota": 40,
+   "attempted": 64,
+   "accepted": 39
+  },
+  "table": {
+   "available": 46,
+   "quota": 30,
+   "attempted": 39,
+   "accepted": 30
+  }
+ },
+ "by_split": {
+  "dev": 395,
+  "test": 100
+ },
+ "by_split_and_type": {
+  "dev": {
+   "table": 24,
+   "definition": 64,
+   "clause_selection": 38,
+   "prescription": 38,
+   "exception": 31,
+   "fact": 200
+  },
+  "test": {
+   "table": 6,
+   "definition": 16,
+   "clause_selection": 10,
+   "prescription": 10,
+   "exception": 8,
+   "fact": 50
+  }
+ },
+ "by_part": {
+  "1": 6,
+  "2": 25,
+  "3": 10,
+  "4": 12,
+  "5": 6,
+  "6": 2,
+  "7": 4,
+  "8": 13,
+  "9": 13,
+  "10": 2,
+  "11": 7,
+  "12": 4,
+  "13": 5,
+  "14": 10,
+  "15": 9,
+  "16": 11,
+  "17": 7,
+  "18": 2,
+  "19": 12,
+  "22": 16,
+  "23": 6,
+  "24": 2,
+  "25": 19,
+  "26": 3,
+  "27": 8,
+  "28": 6,
+  "29": 3,
+  "30": 5,
+  "31": 17,
+  "32": 19,
+  "33": 4,
+  "34": 3,
+  "35": 3,
+  "36": 9,
+  "37": 5,
+  "38": 2,
+  "39": 4,
+  "40": 1,
+  "41": 5,
+  "42": 10,
+  "43": 3,
+  "44": 3,
+  "45": 4,
+  "46": 8,
+  "47": 22,
+  "48": 5,
+  "49": 11,
+  "50": 4,
+  "51": 3,
+  "52": 117,
+  "53": 5
+ },
+ "rejected": 147,
+ "rejected_by_reason": {
+  "quote_not_in_unit": 53,
+  "copies_unit": 23,
+  "judge_no": 19,
+  "cites_number": 17,
+  "pair_incomplete": 13,
+  "generator_skip": 12,
+  "points_at_passage": 10
+ },
+ "rejected_by_type": {
+  "clause_selection": {
+   "pair_incomplete": 13,
+   "quote_not_in_unit": 8,
+   "generator_skip": 6,
+   "copies_unit": 2,
+   "cites_number": 1,
+   "judge_no": 1,
+   "points_at_passage": 1
+  },
+  "definition": {
+   "quote_not_in_unit": 2,
+   "copies_unit": 2,
+   "judge_no": 1
+  },
+  "exception": {
+   "judge_no": 10,
+   "quote_not_in_unit": 7,
+   "points_at_passage": 4,
+   "cites_number": 3,
+   "copies_unit": 1
+  },
+  "fact": {
+   "quote_not_in_unit": 29,
+   "cites_number": 13,
+   "copies_unit": 11,
+   "points_at_passage": 5,
+   "judge_no": 4,
+   "generator_skip": 1
+  },
+  "prescription": {
+   "copies_unit": 6,
+   "quote_not_in_unit": 5,
+   "judge_no": 2
+  },
+  "table": {
+   "generator_skip": 5,
+   "quote_not_in_unit": 2,
+   "copies_unit": 1,
+   "judge_no": 1
+  }
+ }
+}
