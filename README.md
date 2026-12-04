@@ -593,3 +593,107 @@ The caveats from the BM25 section still hold. Each question has one labeled pass
 
 I also would not pick a model off a leaderboard. Those ranks are measured on other text. This is the only test of these four models on the FAR, and it is only 395 questions.
 
+## Harder questions
+
+94 more questions, worded in three ways that the first 495 are not. They are in their own file, `data/gold/hard.jsonl`. `gold.jsonl` and every number above are unchanged.
+
+I made them because the dev set ran out of room. All 395 questions are full sentences written from the passage, and none of them names a section.
+
+### Steps
+
+Needs the same `GROQ_API_KEY` as `make_gold.py`.
+
+```bash
+uv run make_hard.py
+```
+
+It takes about ten minutes and 150,000 tokens, so it fits in one day of Groq's free tier. If the daily limit hits anyway, it stops and resumes the way `make_gold.py` does. The replies go into the same `data/gold/cache/`.
+
+### Styles
+
+| Style | Dev example | Questions |
+| --- | --- | --- |
+| `cited` | What does 52.216-8 require about fee withhold limits and release? | 32 |
+| `keyword` | hubzone price evaluation preference 10 percent | 32 |
+| `summary` | When a vehicle lease specifies a monthly rent, how does the government calculate the daily rent charge? | 30 |
+
+No new passages are labeled. Each hard question is written for the passage of a question in `gold.jsonl`, and takes over its label and its split. A test passage only ever gets a test question, and every hard question can be compared with the plain question on the same passage. No passage is used for two styles.
+
+`cited` questions name a number and a topic. For `fact` and `exception` passages the number is the section the passage is in. For `clause_selection` and `prescription` it is the clause. The question has to contain that number, no other FAR number and no paragraph label, in at most 25 words.
+
+`keyword` queries are 2 to 6 words with no question word and no question mark. The judge is asked a different thing here: whether this passage is what someone typing the query is after, with a no if the query is general enough to fit many passages.
+
+`summary` questions take two requests. The model first puts the passage into one or two plain sentences. A second request writes the question from that note and the section titles, without seeing the passage. A question is dropped if more than half of its content words are in the passage.
+
+The model, the judge and the other checks are those of `make_gold.py`. One thing is stricter: the judge has to quote the words that answer the question, and the quote has to be in the passage. That quote is the `answer_span`.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/gold/hard.jsonl` | The questions |
+| `data/gold/hard_rejected.jsonl` | Every dropped candidate, with the reason |
+| `data/gold/hard_report.json` | Counts by style, type and split, rejection reasons, word overlap |
+| `data/gold/hard_review.md` | All 76 dev questions next to their passage, the plain question and, for `summary`, the note |
+
+An item looks like one in `gold.jsonl` with two more fields. `style` is one of the three above, and `source_id` is the `gold.jsonl` question whose passage it uses. The id is `<style>-<source id>`. `question_type` is that of the source, so `score_runs.py` reads the file as it is.
+
+### Results
+
+| Style | `fact` | `definition` | `exception` | `clause_selection` | `prescription` | Total | Dev | Test | Tried |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cited` | 14 | | 4 | 7 | 7 | 32 | 26 | 6 | 33 |
+| `keyword` | 16 | 6 | 4 | 3 | 3 | 32 | 25 | 7 | 40 |
+| `summary` | 20 | | 5 | | 5 | 30 | 25 | 5 | 78 |
+| Total | 50 | 6 | 13 | 10 | 15 | 94 | 76 | 18 | 151 |
+
+Tables are left out, since a keyword query or a summary cannot point at one cell. `summary` has no definitions, because the term has to be in the question either way.
+
+57 candidates were dropped. 47 of them were `summary` questions that shared more than half their words with the passage. 7 `keyword` queries were longer than six words and one had a number in it. The judge said no twice.
+
+`summary` came out at 30 of 32, because two pools ran out of passages. Prescriptions on dev stopped at 4 of 5 after 24 passages: such a question can hardly avoid the words of the clause title. Exceptions on test had 3 passages left and none passed, so `summary` has no exception in `test`.
+
+How much of a question is in its passage, as the median share of its content words:
+
+| Style | Hard question | Plain question, same passages |
+| --- | --- | --- |
+| `cited` | 50% | 77% |
+| `keyword` | 83% | 67% |
+| `summary` | 42% | 70% |
+
+### A first check with BM25
+
+The existing scripts take the file through `--gold`. I ran BM25 on it to see that this works and whether the questions are harder at all.
+
+```bash
+uv run search_bm25.py --gold data/gold/hard.jsonl --output data/runs/hard
+uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+```
+
+`paragraph` with header, dev, percent. "Plain" is the `gold.jsonl` question on the same passage.
+
+| Style | Questions | hit@1 | hit@5 | hit@20 | Plain hit@1 | Plain hit@5 | Plain hit@20 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `cited` | 26 | 57.7 | 88.5 | 100.0 | 69.2 | 100.0 | 100.0 |
+| `keyword` | 25 | 76.0 | 96.0 | 100.0 | 68.0 | 88.0 | 92.0 |
+| `summary` | 25 | 32.0 | 64.0 | 88.0 | 80.0 | 100.0 | 100.0 |
+| All | 76 | 55.3 | 82.9 | 96.1 | 72.4 | 96.1 | 97.4 |
+
+The scorer has no table by style yet. I counted these from `data/eval/hard/ranks.jsonl`, where the style is the start of the id.
+
+`summary` does what it was made for. BM25 puts the passage first for 8 of 25 questions, against 20 of 25 for the plain wording.
+
+`keyword` is not harder for BM25. It is a little easier, which fits the overlap table: these queries are mostly words out of the passage. Whether they trouble the embedding models I have not measured.
+
+`cited` surprised me. The number is in the chunk header, and BM25 still does worse than on the plain question. Without the header it finds 12 of 26 first. I have not looked into why yet.
+
+The dense and hybrid runs on this set are the next step.
+
+### Limits
+
+- The set is small. On dev each style has 25 or 26 questions, so one question is 4 points.
+- The `summary` numbers are tilted against BM25. Dropping questions that share words with the passage removes exactly the ones BM25 would find. Use this style to compare retrievers with each other, not to say how good BM25 is.
+- A keyword query fits more than one passage more often than a full question does, and only one passage is labeled. A miss on a `keyword` query is less sure to be a wrong answer.
+- A `cited` question on a `fact` or `exception` passage names the section, but the label is one paragraph of it. The section hit (`sec@5`) is the looser reading.
+- These are the passages of `gold.jsonl` again. The two files are not independent samples, so do not add them up into one score.
+

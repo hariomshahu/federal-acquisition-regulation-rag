@@ -1,0 +1,89 @@
+{
+ "complete": false,
+ "stopped": null,
+ "seed": 202601,
+ "target": 96,
+ "oversample": 1.6,
+ "models": {
+  "generator": "openai/gpt-oss-120b",
+  "judge": "qwen/qwen3.8-27b"
+ },
+ "api": {
+  "calls": 0,
+  "cache_hits": 325,
+  "tokens": 0
+ },
+ "items": 94,
+ "by_split": {
+  "dev": 76,
+  "test": 18
+ },
+ "styles": {
+  "cited": {
+   "quota": 32,
+   "attempted": 33,
+   "accepted": 32,
+   "by_split": {
+    "dev": 26,
+    "test": 6
+   },
+   "by_type": {
+    "fact": 14,
+    "exception": 4,
+    "clause_selection": 7,
+    "prescription": 7
+   },
+   "median_words": 12.0,
+   "median_overlap": 0.5,
+   "median_overlap_of_sources": 0.774,
+   "rejected": {
+    "judge_no": 1
+   }
+  },
+  "keyword": {
+   "quota": 32,
+   "attempted": 40,
+   "accepted": 32,
+   "by_split": {
+    "dev": 25,
+    "test": 7
+   },
+   "by_type": {
+    "fact": 16,
+    "definition": 6,
+    "exception": 4,
+    "clause_selection": 3,
+    "prescription": 3
+   },
+   "median_words": 5.0,
+   "median_overlap": 0.833,
+   "median_overlap_of_sources": 0.667,
+   "rejected": {
+    "not_keywords": 7,
+    "cites_number": 1
+   }
+  },
+  "summary": {
+   "quota": 32,
+   "attempted": 78,
+   "accepted": 30,
+   "by_split": {
+    "dev": 25,
+    "test": 5
+   },
+   "by_type": {
+    "fact": 20,
+    "exception": 5,
+    "prescription": 5
+   },
+   "median_words": 19.0,
+   "median_overlap": 0.423,
+   "median_overlap_of_sources": 0.703,
+   "rejected": {
+    "too_close_to_unit": 47,
+    "judge_no": 1
+   }
+  }
+ },
+ "rejected": 57
+}
