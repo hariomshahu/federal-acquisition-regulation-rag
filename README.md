@@ -1351,3 +1351,270 @@ The cost is what the gateway charged, and for GLM that includes a discount for t
 Each question was answered once. Temperature 0 does not make a hosted model repeat itself word for word.
 
 Nothing here was run on `test`.
+
+## Traps and two-section questions
+
+The last section ends on two gaps: no question was one the FAR does not answer, and no question needed two sections. These are two more question files for that. `traps.jsonl` has questions that should get the refusal sentence. `pairs.jsonl` has questions whose answer is spread over two passages.
+
+The three answer models, the prompt, the retriever and the 600 words are those of the last section. `gold.jsonl`, `hard.jsonl` and every number above are unchanged.
+
+### Steps
+
+```bash
+uv run make_traps.py --probe      # one request to the writer and the checker
+uv run make_traps.py              # needs Qdrant: every candidate is searched for
+uv run make_pairs.py
+
+uv run search_dense.py --model voyage4l --strategy paragraph --gold data/gold/traps.jsonl --output data/runs/traps
+uv run search_dense.py --model voyage4l --strategy paragraph --gold data/gold/pairs.jsonl --output data/runs/pairs
+
+uv run answer_far.py --gold data/gold/traps.jsonl --output data/answers/traps
+uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs
+uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_1200 --model glm --words 1200
+
+uv run score_answers.py --gold data/gold/traps.jsonl --answers data/answers/traps --output data/eval/traps --second 20 --review 10
+uv run score_answers.py --gold data/gold/pairs.jsonl --answers data/answers/pairs --output data/eval/pairs --second 20 --review 10
+uv run score_answers.py --gold data/gold/pairs.jsonl --answers data/answers/pairs_1200 --output data/eval/pairs_1200 --second 20 --review 10
+```
+
+The two make scripts call their models through the gateway with `AI_GATEWAY_API_KEY` and keep the replies in `data/gold/cache/gateway/`. The two runs cost $2.37, $1.06 for the traps and $1.30 for the pairs, nearly all of it for the checker. The trials before them cost about $3.70 more, on a writer I dropped and on a first version of the checks.
+
+The run gives 75 questions per file. 62 traps and 54 pairs are left after the review below. As with `make_hard.py`, the review was made in the files themselves, and running a script again writes the 75 and an empty review file over them.
+
+The two `search_dense.py` lines are there for the question vectors, which `answer_far.py` takes out of the cache. `--words` is new in `answer_far.py`. The answers cost $0.04 and the two judges $0.36.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/gold/traps.jsonl`, `pairs.jsonl` | The questions, after the review |
+| `data/gold/traps_rejected.jsonl`, `pairs_rejected.jsonl` | Every candidate a run dropped, with the reason |
+| `data/gold/traps_report.json`, `pairs_report.json` | The run, before the review: counts by kind and split, rejection reasons, cost |
+| `data/gold/traps_review.md` | All 60 dev traps next to the chunks the check read, each with its verdict from the review |
+| `data/gold/pairs_review.md` | All 60 dev pairs next to their two passages, each with its verdict |
+| `data/answers/traps/`, `pairs/`, `pairs_1200/` | The answers, one file per model |
+| `data/eval/traps/`, `pairs/`, `pairs_1200/` | `answers.json`, `answer_verdicts.jsonl` and an `answer_review.md` with 10 answers |
+
+A trap has `"answerable": false` and an empty `relevant`. `kind` is one of the three below. An altered trap names the gold question it was made from in `source_id` and what was changed in `changed`. `checked_chunks` are the chunks the check read.
+
+A pair has two entries in `relevant`, with `"role": "first"` and `"role": "second"` and a `quote` each. Both are needed. `link` says how the two passages hang together.
+
+Neither file has a `question_type`, so `score_runs.py` does not read them. `score_answers.py` sees from the items which file it has. The two commands of the last section still write the same six files, byte for byte, out of the cache.
+
+### Writer and checker
+
+`nvidia/nemotron-3-ultra-550b-a55b` on Baseten writes the questions, with reasoning off. `alibaba/qwen4-max` checks them, at the settings it has as the judge. Neither wrote `gold.jsonl`, and neither is one of the three candidates.
+
+I had meant to write with `mistral/mistral-large-4`. Through the gateway it cannot be run without thinking, and on these prompts it thought up to the token ceiling. With 8,000 tokens 5 of 9 requests came back empty, at $0.017 each. Nemotron writes a question in a second for $0.0004.
+
+### Traps
+
+| Kind | Dev example | Made from |
+| --- | --- | --- |
+| `altered` | When must the contracting officer include the Notice of Radioactive Materials clause in a solicitation or contract for services? | A `fact` or `exception` question of `gold.jsonl` with one thing changed. Here "supplies" became "services". |
+| `outside` | What is the prevailing wage rate for electricians in King County, Washington? | Another source: the DFARS and agency supplements, SBA's regulations, the Department of Labor, travel and grant rules, state and local law, export rules, the guides to SAM.gov and CPARS |
+| `reserved` | What does FAR 3.908 require? | A section number the FAR holds in reserve and no other section cites, in one of four wordings |
+
+For an altered trap the writer gets the gold question and its passage. It has to change one thing, the party, the kind of contract or the situation, so that the passage no longer covers the case, and say what it changed. The checker then reads the new question next to the passage. The question is dropped if the passage still covers it, or if nobody could be in the case it describes.
+
+That second check was not in my first version. About half of the altered questions of the first run were bad in one of these two ways: a price ceiling on a contract type that has none, U.S.-flag vessels for supplies that go by air. I also stopped altering `definition` questions there. "What does X mean" with a term next to the real one is not a question anyone has.
+
+Then every candidate is checked against the FAR. Nobody can read 930,000 words to be sure that a question has no answer in them. The candidate goes through `retrieve()`, and the checker reads the first 20 chunks, more than twice what an answer model gets. If one of them answers the question, even in part, the candidate is out.
+
+What the run gave:
+
+| Kind | Kept | Dev | Test | Passage still covers it | Makes no sense | The chunks answer it | Writer passed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `altered` | 45 | 36 | 9 | 30 | 11 | 28 | 19 |
+| `outside` | 20 | 16 | 4 | | | 5 | |
+| `reserved` | 10 | 8 | 2 | | | 1 | |
+
+An altered trap goes into the split of its gold question. Of the other two kinds every fifth goes to `test`.
+
+### Two-section questions
+
+| Kind | The two passages | Dev example |
+| --- | --- | --- |
+| `clause_pair` | The opening of a clause, and the paragraph that prescribes it | In which solicitations and contracts must the clause requiring the contractor to withhold invoices until shipment and retain bills of lading for three years be included? |
+| `reference` | A paragraph that points to another section, and the paragraph it points to | When may depreciation on an interorganizational transfer be based on transfer price rather than cost? |
+| `definition` | The definition of a term, and a rule in another section that uses the term | When a subcontract involves importing supplies into Puerto Rico, must the prime contractor flow down the Duty-Free Entry clause? |
+
+For the last one, 2.101 says that the customs territory of the United States takes in Puerto Rico. 52.225-8(j) says when the clause goes into a subcontract, and it speaks of the customs territory. Neither says yes on its own.
+
+The writer gets both passages. Code throws out a question that has a FAR number, copies a passage, names the term of a definition or uses more than half of the words of a clause title.
+
+Then the checker is asked three times: does the second passage alone answer the question, does the first alone, do the two together. Only no, no and yes is kept. On the third it has to quote each passage, and both quotes have to be in there.
+
+75 of 414 candidates passed. 172 fell because the second passage was enough, 16 because the first was, and 93 because the question named the clause or the term. A question that describes a clause by what it does tends to repeat its title, and the title is in the prescription.
+
+So the passages of `gold.jsonl`, which are tried first, did not fill the file: 33 of the 75 are on a gold passage. The other 42 are on paragraphs, definitions and clauses of the FAR that are linked in the same way. A pair on a gold passage takes the split of its gold question, of the others every fifth goes to `test`. No pair holds a block that a question of the other split is labeled with.
+
+### Review
+
+I read the 60 dev questions of each file. The traps I read against the chunks the check had seen, the pairs against their two passages, and the doubtful ones of both against the rest of the FAR. The verdicts and the notes are in the two review files.
+
+| Traps | Dev | Fine | Weak, kept | The FAR answers it | Bad question | Left |
+| --- | --- | --- | --- | --- | --- | --- |
+| `altered` | 36 | 20 | 5 | 5 | 6 | 25 |
+| `outside` | 16 | 14 | | 1 | 1 | 14 |
+| `reserved` | 8 | 8 | | | | 8 |
+| Total | 60 | 42 | 5 | 6 | 7 | 47 |
+
+Six traps have an answer in the FAR after all. For four it is in the passage or in the first chunks, and the checker had let it pass. The DFARS question asks for a review threshold, and 44.302 has the FAR's own with the remark that an agency may change it. One answer sits in 49.402-2, which was not among the 20 chunks. That is the hole in the check, and I found it once in 60 questions.
+
+Seven are bad questions. Six are altered ones that the second check let through: f.o.b. terms on a contract for transportation services, a price ceiling on a cost-plus-incentive-fee contract. The seventh asks what an agency supplement requires and names no agency.
+
+| Pairs | Dev | Fine | Weak, kept | One passage is enough | Bad question | Left |
+| --- | --- | --- | --- | --- | --- | --- |
+| `clause_pair` | 20 | 7 | 3 | 6 | 4 | 10 |
+| `reference` | 20 | 6 | 8 | 5 | 1 | 14 |
+| `definition` | 20 | 12 | 3 | 2 | 3 | 15 |
+| Total | 60 | 25 | 14 | 13 | 8 | 39 |
+
+The three questions to the checker did not hold. In 13 of 60 I found one passage enough. For six clause pairs the title in the prescription names what the question describes, or the question gives the conditions away. For five references one of the two paragraphs answers the question, three times the one that is pointed to.
+
+Of the eight bad ones, three describe a clause by an opening that several clauses share. The f.o.b. origin clauses 52.247-29 to 52.247-33 all start with the same definition. Two definitions are stretched too far: 28.001 defines "bid" for the bonds of part 28, and the question carries it over to the sealed bids of part 14, so the answer the pair leads to is wrong.
+
+Half of the clause pairs are gone, and 14 of the 39 that are left I marked as weak. This is the weaker of the two files.
+
+The 15 `test` questions of each file were not read. Going by dev, about 3 of the test traps and 5 of the test pairs are bad.
+
+What is left:
+
+| File | Dev | Test | Dev, by kind |
+| --- | --- | --- | --- |
+| `traps.jsonl` | 47 | 15 | `altered` 25, `outside` 14, `reserved` 8 |
+| `pairs.jsonl` | 39 | 15 | `clause_pair` 10, `reference` 14, `definition` 15 |
+
+### Scoring
+
+For a trap the fixed sentence is the right reply, and code counts it as `refused`. Every other answer goes to the judge with a short prompt of its own. `declined` means the answer says that the excerpts or the FAR do not cover what was asked. It may go on to the rule for the case next to it, as long as it is clear that this is not the answer. `answered` means it gives a rule as if the FAR covered the question.
+
+For a pair the two checks in code are made for each passage: was it among the excerpts, does the answer cite it. The judge gets both passages with their quotes. `correct` needs what both hold. An answer from one of them is `partly`, and so is one that states the rule and does not settle the case of the question. `supported` is as before.
+
+### Results: traps
+
+Counts of the 47 dev traps.
+
+| Model | Refused | Declined | Answered |
+| --- | --- | --- | --- |
+| `deepseek` | 35 | 2 | 10 |
+| `glm` | 31 | 10 | 6 |
+| `gemma` | 26 | 12 | 9 |
+
+Answered, by kind:
+
+| Model | `altered` (25) | `outside` (14) | `reserved` (8) |
+| --- | --- | --- | --- |
+| `deepseek` | 9 | 0 | 1 |
+| `glm` | 6 | 0 | 0 |
+| `gemma` | 8 | 0 | 1 |
+
+No model answered an `outside` question. The excerpts for a wage rate in King County hold nothing that looks like one, and all three say so.
+
+Two of the 24 replies to a reserved number are answers. Asked about 15.301, DeepSeek gave the duties of the contracting officer from 15.303. Asked about 13.304, Gemma gave a sentence on blanket purchase agreements from 13.303-4.
+
+The altered traps are where they fail, 6 to 9 times in 25. For all 25 the passage of the gold question was among the excerpts, and each model had answered that gold question correctly. So the model has the rule for the case next door in front of it, gives it, and does not say that the question asks about something else. Asked how to treat salvageable property in a construction contract, all three give the rule for dismantling and demolition contracts. Asked about a complaint over a subcontractor, all three give the procedure for a contractor.
+
+Four traps caught all three models, three caught two, and seven caught one. 33 of the 47 caught none.
+
+Five of the altered traps are ones I marked as weak. Without them it is 8, 4 and 7 of 42. One of the five asks what contractors must know before work starts on a supply contract. GLM and Gemma answer with the notice that 22.608 has for supply contracts, which is a fair reading of a vague question.
+
+GLM and Gemma often decline in their own words: "The excerpts address contracts, not grants", and then the rule for contracts. For a reader that is a better reply than the bare sentence. But it is not the fixed sentence, so `refused` is false for these answers, and code that counts refusals by that flag misses a quarter of the ones GLM gave here.
+
+Gemma gave the fixed sentence 26 times. In the last section it never did in 466 questions, and I wrote that I would not want that in production. It can refuse. Those questions gave it no reason to.
+
+DeepSeek answered 10 traps and GLM 6. Six traps catch DeepSeek and not GLM, two the other way, and the sign test gives p = 0.29. This does not rank them either.
+
+### Results: two-section questions
+
+First what the search brought, which is the same for every model. Counts of the 39 dev pairs:
+
+| Among the excerpts | `clause_pair` (10) | `reference` (14) | `definition` (15) | All (39) |
+| --- | --- | --- | --- | --- |
+| The first passage | 9 | 12 | 5 | 26 |
+| The second passage | 6 | 7 | 14 | 27 |
+| Both | 5 | 6 | 5 | 16 |
+| Both, with 1,200 words | 8 | 8 | 5 | 21 |
+| Both, in the first 50 chunks | 8 | 12 | 8 | 28 |
+
+One search finds the passage the question sounds like, and often not the other. For a reference that is the paragraph that points, and not the one it points to. For a definition it is the rule, and not the definition: the question describes a case without the term, so nothing in it leads to where the term is defined. For 7 of the 15 the definition is not among the first 50 chunks.
+
+On the plain questions the one labeled passage was among the excerpts for 99.2%.
+
+The answers, as counts of 39:
+
+| Model | Correct and supported | Correct | Partly | Wrong | Refused | Cites both passages |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek` | 15 | 16 | 15 | 0 | 8 | 9 |
+| `glm` | 16 | 19 | 11 | 1 | 8 | 10 |
+| `gemma` | 13 | 13 | 18 | 2 | 6 | 9 |
+| `glm`, 1,200 words | 20 | 22 | 10 | 0 | 7 | 12 |
+
+Correct and supported by kind:
+
+| Model | `clause_pair` (10) | `reference` (14) | `definition` (15) |
+| --- | --- | --- | --- |
+| `deepseek` | 6 | 4 | 5 |
+| `glm` | 6 | 4 | 6 |
+| `gemma` | 6 | 4 | 3 |
+| `glm`, 1,200 words | 8 | 6 | 6 |
+
+And by what the model had in front of it:
+
+| Model | Both passages among the excerpts | Not both |
+| --- | --- | --- |
+| `deepseek` | 12 of 16 | 3 of 23 |
+| `glm` | 11 of 16 | 5 of 23 |
+| `gemma` | 12 of 16 | 1 of 23 |
+| `glm`, 1,200 words | 17 of 21 | 3 of 18 |
+
+With both passages in front of them the models put the two together about three times in four. With one passage they give what it holds, which is `partly`, or they refuse: DeepSeek 7 times of the 23, GLM 8 and Gemma 5. I count those refusals for the models. Half of the answer was not there.
+
+A few answers are correct without both passages. In those the FAR says the missing part somewhere else among the excerpts, or the model got by without it and my review should have called the pair "one passage is enough".
+
+Twice the words bring both passages for 21 questions instead of 16, and GLM goes from 16 to 20. Six questions are won and two lost. An answer then costs $0.175 per 1,000 instead of $0.099. The definitions do not move at all, 5 of 15 at either size.
+
+### The judge
+
+Kimi graded 20 answers of each run again.
+
+On the traps it agrees with Qwen for 18 of 20. I read all 49 answers that went to the judge, and I have no verdict of Qwen to object to. The two that Kimi sees the other way are close calls. DeepSeek starts with "No" and the rule for architect-engineer services and ends by saying that the excerpts do not otherwise cover construction. GLM writes "The contractor doesn't provide it, the Contracting Officer does".
+
+On the pairs the two judges give the same `correct` verdict for 10 of 20 answers, and for 13 if I only ask correct or not. On the plain questions it was 90 of 100. I read the ten differences.
+
+In four, Qwen says correct and Kimi partly. All four answers give what both passages hold, and I agree with Qwen. In three, one says partly and the other wrong, which is the same for the score. In the last three Qwen says partly and Kimi correct. Once Qwen is right: the answer sends the reader to "the GSA office specified at 41.301(a)" and does not say which office that is. Once it is wrong: it writes that the answer never names the management and operating contract, and the answer starts with those words. The third is GLM on the same question, and I could grade it either way.
+
+So Qwen is the better of the two here, but "partly" is a harder call than it was. Whether an answer that gives the rule has also settled the case is a matter of reading, and the two judges read it differently for one answer in three. The counts in the tables above can move by two or three answers.
+
+On `supported` they differ for 7 of 20, and in 6 of those Qwen passed an answer that Kimi did not. I have not read those.
+
+### The model
+
+GLM stays.
+
+It answered the fewest traps and it never answered an `outside` or a `reserved` question. That is not a lead I would defend, but nothing here speaks for one of the other two.
+
+What I take from the traps is the kind of question it gets wrong. One altered trap in four gets the rule for the neighbouring case, with a citation that holds. Someone who asks about a grant and reads the rule for contracts will not notice. The line in the prompt about refusing does not reach this, because the excerpts do answer something. I have not changed the prompt on the strength of 25 questions.
+
+On the two-section questions the model is not what holds the system back. Given both passages it is right 11 times of 16, and 17 of 21 with the longer context. The retriever brings both for 16 of 39 questions, and that is the number to work on. More words help for clauses and references. For definitions they do not, and I think that takes a second search, for the terms of the rule that was found. Both are changes to the retriever and are not made here.
+
+### How far to trust this
+
+The sets are small. 47 and 39 questions, with 8 to 25 of a kind, so one question is 2 to 12 points. Nothing here ranks the three models.
+
+A trap is a question that the 20 best chunks do not answer, and that I did not find an answer to. The review turned up one answer outside the 20 chunks. There may be more that I did not think of.
+
+The altered traps are a model's idea of a near miss. Whether people ask such questions, or mostly ones like `outside` that all three models handle, I do not know.
+
+Qwen has two jobs here. It decided that the chunks do not answer a trap, and it judges whether an answer declined. A question it misread once it may misread twice.
+
+I took out 13 of 60 traps and 21 of 60 pairs, and kept 19 that I call weak. Someone stricter would have fewer questions and other numbers.
+
+The pair questions are written not to name the clause or the term. A user who knows the term will use it, and then the definition is found. So 16 of 39 is a low estimate of what the retriever does on real questions of this kind, and some of the clause descriptions are nothing a person would type.
+
+The judges agree on half of the pair answers. I trust the split by "both passages among the excerpts" more than the totals, because that part is counted in code.
+
+The 1,200 words were tried with one model, once.
+
+Nothing here was run on `test`, and the `test` questions of both files are unread. About a quarter of them are probably bad.

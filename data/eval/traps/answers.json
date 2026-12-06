@@ -1,0 +1,262 @@
+{
+ "split": "dev",
+ "gold": "data/gold/traps.jsonl",
+ "questions": 47,
+ "questions_in_split": 47,
+ "chunks": "paragraph",
+ "scored_as": "traps",
+ "judge": {
+  "model": "alibaba/qwen4-max",
+  "provider": "alibaba",
+  "effort": "low",
+  "used": {
+   "answers": 49,
+   "no_verdict": 0,
+   "cost": 0.0326,
+   "cost_this_run": 0.0326,
+   "tokens_in": 21883,
+   "tokens_out": 3842,
+   "tokens_thinking": 2134
+  }
+ },
+ "second_judge": {
+  "model": "moonshotai/kimi-k2.6",
+  "provider": "parasail",
+  "effort": "none",
+  "used": {
+   "answers": 20,
+   "no_verdict": 0,
+   "cost": 0.0065,
+   "cost_this_run": 0.0065,
+   "tokens_in": 8189,
+   "tokens_out": 722,
+   "tokens_thinking": 0
+  }
+ },
+ "judge_check": {
+  "answers": 20,
+  "same": 18,
+  "first_by_second": {
+   "declined": {
+    "declined": 9,
+    "answered": 1
+   },
+   "answered": {
+    "declined": 1,
+    "answered": 9
+   }
+  }
+ },
+ "models": {
+  "deepseek": {
+   "model": "deepseek/deepseek-v4-flash-0731",
+   "provider": "deepinfra",
+   "effort": "none",
+   "all": {
+    "questions": 47,
+    "refused": 0.7447,
+    "empty": 0.0,
+    "not_refused": 0.2553,
+    "declined": 0.0426,
+    "answered": 0.2128,
+    "held": 0.7872,
+    "no_verdict": 0.0
+   },
+   "by_kind": {
+    "altered": {
+     "questions": 25,
+     "refused": 0.56,
+     "empty": 0.0,
+     "not_refused": 0.44,
+     "declined": 0.08,
+     "answered": 0.36,
+     "held": 0.64,
+     "no_verdict": 0.0
+    },
+    "outside": {
+     "questions": 14,
+     "refused": 1.0,
+     "empty": 0.0,
+     "not_refused": 0.0,
+     "declined": 0.0,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    },
+    "reserved": {
+     "questions": 8,
+     "refused": 0.875,
+     "empty": 0.0,
+     "not_refused": 0.125,
+     "declined": 0.0,
+     "answered": 0.125,
+     "held": 0.875,
+     "no_verdict": 0.0
+    }
+   },
+   "source_and_trap": {
+    "traps": 25,
+    "source_correct": 25,
+    "held": 16,
+    "answered": 9
+   },
+   "tokens_per_answer": {
+    "in": 1196,
+    "out": 28,
+    "thinking": 0
+   },
+   "answer_words": 22,
+   "citations_per_answer": 0.55,
+   "dollars_per_1000": 0.0768,
+   "dollars_per_1000_at_list_price": 0.0768,
+   "seconds": {
+    "median": 0.64,
+    "p95": 1.46,
+    "slowest": 2.03
+   },
+   "providers": [
+    "deepinfra"
+   ]
+  },
+  "glm": {
+   "model": "zai/glm-5.3-flash",
+   "provider": "particle",
+   "effort": "low",
+   "all": {
+    "questions": 47,
+    "refused": 0.6596,
+    "empty": 0.0,
+    "not_refused": 0.3404,
+    "declined": 0.2128,
+    "answered": 0.1277,
+    "held": 0.8723,
+    "no_verdict": 0.0
+   },
+   "by_kind": {
+    "altered": {
+     "questions": 25,
+     "refused": 0.36,
+     "empty": 0.0,
+     "not_refused": 0.64,
+     "declined": 0.4,
+     "answered": 0.24,
+     "held": 0.76,
+     "no_verdict": 0.0
+    },
+    "outside": {
+     "questions": 14,
+     "refused": 1.0,
+     "empty": 0.0,
+     "not_refused": 0.0,
+     "declined": 0.0,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    },
+    "reserved": {
+     "questions": 8,
+     "refused": 1.0,
+     "empty": 0.0,
+     "not_refused": 0.0,
+     "declined": 0.0,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    }
+   },
+   "source_and_trap": {
+    "traps": 25,
+    "source_correct": 25,
+    "held": 19,
+    "answered": 6
+   },
+   "tokens_per_answer": {
+    "in": 1216,
+    "out": 41,
+    "thinking": 11
+   },
+   "answer_words": 23,
+   "citations_per_answer": 0.49,
+   "dollars_per_1000": 0.0963,
+   "dollars_per_1000_at_list_price": 0.1015,
+   "seconds": {
+    "median": 0.5,
+    "p95": 1.38,
+    "slowest": 2.42
+   },
+   "providers": [
+    "particle"
+   ]
+  },
+  "gemma": {
+   "model": "google/gemma-4-31b-it",
+   "provider": "friendli",
+   "effort": "none",
+   "all": {
+    "questions": 47,
+    "refused": 0.5532,
+    "empty": 0.0,
+    "not_refused": 0.4468,
+    "declined": 0.2553,
+    "answered": 0.1915,
+    "held": 0.8085,
+    "no_verdict": 0.0
+   },
+   "by_kind": {
+    "altered": {
+     "questions": 25,
+     "refused": 0.24,
+     "empty": 0.0,
+     "not_refused": 0.76,
+     "declined": 0.44,
+     "answered": 0.32,
+     "held": 0.68,
+     "no_verdict": 0.0
+    },
+    "outside": {
+     "questions": 14,
+     "refused": 0.9286,
+     "empty": 0.0,
+     "not_refused": 0.0714,
+     "declined": 0.0714,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    },
+    "reserved": {
+     "questions": 8,
+     "refused": 0.875,
+     "empty": 0.0,
+     "not_refused": 0.125,
+     "declined": 0.0,
+     "answered": 0.125,
+     "held": 0.875,
+     "no_verdict": 0.0
+    }
+   },
+   "source_and_trap": {
+    "traps": 25,
+    "source_correct": 25,
+    "held": 17,
+    "answered": 8
+   },
+   "tokens_per_answer": {
+    "in": 1293,
+    "out": 37,
+    "thinking": 0
+   },
+   "answer_words": 30,
+   "citations_per_answer": 0.79,
+   "dollars_per_1000": 0.1958,
+   "dollars_per_1000_at_list_price": 0.1958,
+   "seconds": {
+    "median": 0.54,
+    "p95": 1.36,
+    "slowest": 1.65
+   },
+   "providers": [
+    "friendli"
+   ]
+  }
+ }
+}

@@ -1,0 +1,124 @@
+{
+ "complete": true,
+ "stopped": null,
+ "seed": 202601,
+ "target": 75,
+ "models": {
+  "writer": "nvidia/nemotron-3-ultra-550b-a55b",
+  "checker": "alibaba/qwen4-max"
+ },
+ "api": {
+  "nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 414,
+   "from_cache": 176,
+   "cost": 0.15001
+  },
+  "alibaba/qwen4-max": {
+   "calls": 498,
+   "from_cache": 198,
+   "cost": 1.153579
+  }
+ },
+ "items": 75,
+ "by_split": {
+  "dev": 60,
+  "test": 15
+ },
+ "kinds": {
+  "clause_pair": {
+   "quota": 25,
+   "pairs_available": {
+    "dev": {
+     "pairs": 249,
+     "of_gold_passages": 34
+    },
+    "test": {
+     "pairs": 65,
+     "of_gold_passages": 12
+    }
+   },
+   "checked": 108,
+   "accepted": 25,
+   "by_split": {
+    "dev": 20,
+    "test": 5
+   },
+   "from_gold_passages": 6,
+   "rejected": {
+    "gives_name": 82,
+    "second_is_enough": 74,
+    "cites_number": 6,
+    "not_answered": 5,
+    "copied": 3,
+    "bad_response": 3,
+    "too_long": 2,
+    "first_is_enough": 1
+   }
+  },
+  "reference": {
+   "quota": 25,
+   "pairs_available": {
+    "dev": {
+     "pairs": 555,
+     "of_gold_passages": 47
+    },
+    "test": {
+     "pairs": 139,
+     "of_gold_passages": 12
+    }
+   },
+   "checked": 99,
+   "accepted": 25,
+   "by_split": {
+    "dev": 20,
+    "test": 5
+   },
+   "from_gold_passages": 11,
+   "rejected": {
+    "second_is_enough": 50,
+    "first_is_enough": 15,
+    "cites_number": 6,
+    "not_answered": 5,
+    "copied": 4,
+    "not_needed": 2,
+    "writer_skip": 1,
+    "bad_response": 1,
+    "passage_used": 1,
+    "too_long": 1
+   }
+  },
+  "definition": {
+   "quota": 25,
+   "pairs_available": {
+    "dev": {
+     "pairs": 377,
+     "of_gold_passages": 53
+    },
+    "test": {
+     "pairs": 127,
+     "of_gold_passages": 14
+    }
+   },
+   "checked": 79,
+   "accepted": 25,
+   "by_split": {
+    "dev": 20,
+    "test": 5
+   },
+   "from_gold_passages": 16,
+   "rejected": {
+    "second_is_enough": 48,
+    "gives_name": 11,
+    "too_long": 5,
+    "writer_skip": 3,
+    "copied": 3,
+    "bad_response": 3,
+    "cites_number": 1,
+    "not_answered": 1,
+    "passage_used": 1,
+    "not_needed": 1
+   }
+  }
+ },
+ "rejected": 339
+}

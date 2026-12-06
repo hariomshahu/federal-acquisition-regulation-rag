@@ -1,0 +1,175 @@
+{
+ "split": "dev",
+ "gold": "data/gold/pairs.jsonl",
+ "questions": 39,
+ "questions_in_split": 39,
+ "chunks": "paragraph",
+ "scored_as": "pairs",
+ "judge": {
+  "model": "alibaba/qwen4-max",
+  "provider": "alibaba",
+  "effort": "low",
+  "used": {
+   "answers": 32,
+   "no_verdict": 0,
+   "cost": 0.0587,
+   "cost_this_run": 0.0523,
+   "tokens_in": 44563,
+   "tokens_out": 8811,
+   "tokens_thinking": 6485
+  }
+ },
+ "second_judge": {
+  "model": "moonshotai/kimi-k2.6",
+  "provider": "parasail",
+  "effort": "none",
+  "used": {
+   "answers": 20,
+   "no_verdict": 0,
+   "cost": 0.0182,
+   "cost_this_run": 0.0177,
+   "tokens_in": 25602,
+   "tokens_out": 1753,
+   "tokens_thinking": 0
+  }
+ },
+ "judge_check": {
+  "answers": 20,
+  "same_correct": 14,
+  "same_correct_or_not": 15,
+  "same_supported": 13,
+  "correct_first_by_second": {
+   "correct": {
+    "correct": 9,
+    "partly": 2,
+    "wrong": 0
+   },
+   "partly": {
+    "correct": 3,
+    "partly": 5,
+    "wrong": 1
+   },
+   "wrong": {
+    "correct": 0,
+    "partly": 0,
+    "wrong": 0
+   }
+  },
+  "supported": {
+   "both": 12,
+   "only_first": 7,
+   "only_second": 0,
+   "neither": 1
+  }
+ },
+ "models": {
+  "glm": {
+   "model": "zai/glm-5.3-flash",
+   "provider": "particle",
+   "effort": "low",
+   "all": {
+    "questions": 39,
+    "answered": 0.8205,
+    "refused": 0.1795,
+    "empty": 0.0,
+    "passage_in_context": 0.5385,
+    "refused_with_passage": 0.0513,
+    "cites_passage": 0.3077,
+    "unknown_citation": 0.0,
+    "no_citation": 0.0,
+    "correct": 0.5641,
+    "partly": 0.2564,
+    "wrong": 0.0,
+    "unsupported": 0.0769,
+    "correct_and_supported": 0.5128,
+    "no_verdict": 0.0,
+    "first_in_context": 0.6923,
+    "cites_first": 0.4359,
+    "second_in_context": 0.8205,
+    "cites_second": 0.6667
+   },
+   "by_kind": {
+    "clause_pair": {
+     "questions": 10,
+     "answered": 0.9,
+     "refused": 0.1,
+     "empty": 0.0,
+     "passage_in_context": 0.8,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.5,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.8,
+     "partly": 0.1,
+     "wrong": 0.0,
+     "unsupported": 0.1,
+     "correct_and_supported": 0.8,
+     "no_verdict": 0.0,
+     "first_in_context": 1.0,
+     "cites_first": 0.5,
+     "second_in_context": 0.8,
+     "cites_second": 0.8
+    },
+    "reference": {
+     "questions": 14,
+     "answered": 0.7143,
+     "refused": 0.2857,
+     "empty": 0.0,
+     "passage_in_context": 0.5714,
+     "refused_with_passage": 0.1429,
+     "cites_passage": 0.2857,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.5,
+     "partly": 0.2143,
+     "wrong": 0.0,
+     "unsupported": 0.0714,
+     "correct_and_supported": 0.4286,
+     "no_verdict": 0.0,
+     "first_in_context": 0.8571,
+     "cites_first": 0.6429,
+     "second_in_context": 0.6429,
+     "cites_second": 0.3571
+    },
+    "definition": {
+     "questions": 15,
+     "answered": 0.8667,
+     "refused": 0.1333,
+     "empty": 0.0,
+     "passage_in_context": 0.3333,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.4667,
+     "partly": 0.4,
+     "wrong": 0.0,
+     "unsupported": 0.0667,
+     "correct_and_supported": 0.4,
+     "no_verdict": 0.0,
+     "first_in_context": 0.3333,
+     "cites_first": 0.2,
+     "second_in_context": 1.0,
+     "cites_second": 0.8667
+    }
+   },
+   "tokens_per_answer": {
+    "in": 2220,
+    "out": 101,
+    "thinking": 20
+   },
+   "answer_words": 59,
+   "citations_per_answer": 1.64,
+   "dollars_per_1000": 0.1748,
+   "dollars_per_1000_at_list_price": 0.1918,
+   "seconds": {
+    "median": 0.68,
+    "p95": 2.03,
+    "slowest": 9.72
+   },
+   "providers": [
+    "particle"
+   ]
+  }
+ }
+}

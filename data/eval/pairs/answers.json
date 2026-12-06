@@ -1,0 +1,391 @@
+{
+ "split": "dev",
+ "gold": "data/gold/pairs.jsonl",
+ "questions": 39,
+ "questions_in_split": 39,
+ "chunks": "paragraph",
+ "scored_as": "pairs",
+ "judge": {
+  "model": "alibaba/qwen4-max",
+  "provider": "alibaba",
+  "effort": "low",
+  "used": {
+   "answers": 95,
+   "no_verdict": 0,
+   "cost": 0.2201,
+   "cost_this_run": 0.2149,
+   "tokens_in": 129242,
+   "tokens_out": 27471,
+   "tokens_thinking": 20956
+  }
+ },
+ "second_judge": {
+  "model": "moonshotai/kimi-k2.6",
+  "provider": "parasail",
+  "effort": "none",
+  "used": {
+   "answers": 20,
+   "no_verdict": 0,
+   "cost": 0.0199,
+   "cost_this_run": 0.0199,
+   "tokens_in": 25396,
+   "tokens_out": 1575,
+   "tokens_thinking": 0
+  }
+ },
+ "judge_check": {
+  "answers": 20,
+  "same_correct": 10,
+  "same_correct_or_not": 13,
+  "same_supported": 13,
+  "correct_first_by_second": {
+   "correct": {
+    "correct": 8,
+    "partly": 4,
+    "wrong": 0
+   },
+   "partly": {
+    "correct": 3,
+    "partly": 2,
+    "wrong": 3
+   },
+   "wrong": {
+    "correct": 0,
+    "partly": 0,
+    "wrong": 0
+   }
+  },
+  "supported": {
+   "both": 13,
+   "only_first": 6,
+   "only_second": 1,
+   "neither": 0
+  }
+ },
+ "models": {
+  "deepseek": {
+   "model": "deepseek/deepseek-v4-flash-0731",
+   "provider": "deepinfra",
+   "effort": "none",
+   "all": {
+    "questions": 39,
+    "answered": 0.7949,
+    "refused": 0.2051,
+    "empty": 0.0,
+    "passage_in_context": 0.4103,
+    "refused_with_passage": 0.0256,
+    "cites_passage": 0.2308,
+    "unknown_citation": 0.0,
+    "no_citation": 0.0,
+    "correct": 0.4103,
+    "partly": 0.3846,
+    "wrong": 0.0,
+    "unsupported": 0.0256,
+    "correct_and_supported": 0.3846,
+    "no_verdict": 0.0,
+    "first_in_context": 0.6667,
+    "cites_first": 0.4615,
+    "second_in_context": 0.6923,
+    "cites_second": 0.5641
+   },
+   "by_kind": {
+    "clause_pair": {
+     "questions": 10,
+     "answered": 0.9,
+     "refused": 0.1,
+     "empty": 0.0,
+     "passage_in_context": 0.5,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.6,
+     "partly": 0.3,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.6,
+     "no_verdict": 0.0,
+     "first_in_context": 0.9,
+     "cites_first": 0.5,
+     "second_in_context": 0.6,
+     "cites_second": 0.6
+    },
+    "reference": {
+     "questions": 14,
+     "answered": 0.7143,
+     "refused": 0.2857,
+     "empty": 0.0,
+     "passage_in_context": 0.4286,
+     "refused_with_passage": 0.0714,
+     "cites_passage": 0.2143,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.2857,
+     "partly": 0.4286,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.2857,
+     "no_verdict": 0.0,
+     "first_in_context": 0.8571,
+     "cites_first": 0.6429,
+     "second_in_context": 0.5,
+     "cites_second": 0.2857
+    },
+    "definition": {
+     "questions": 15,
+     "answered": 0.8,
+     "refused": 0.2,
+     "empty": 0.0,
+     "passage_in_context": 0.3333,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2667,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.4,
+     "partly": 0.4,
+     "wrong": 0.0,
+     "unsupported": 0.0667,
+     "correct_and_supported": 0.3333,
+     "no_verdict": 0.0,
+     "first_in_context": 0.3333,
+     "cites_first": 0.2667,
+     "second_in_context": 0.9333,
+     "cites_second": 0.8
+    }
+   },
+   "tokens_per_answer": {
+    "in": 1116,
+    "out": 74,
+    "thinking": 0
+   },
+   "answer_words": 55,
+   "citations_per_answer": 1.56,
+   "dollars_per_1000": 0.0802,
+   "dollars_per_1000_at_list_price": 0.0802,
+   "seconds": {
+    "median": 0.87,
+    "p95": 2.05,
+    "slowest": 3.24
+   },
+   "providers": [
+    "deepinfra"
+   ]
+  },
+  "glm": {
+   "model": "zai/glm-5.3-flash",
+   "provider": "particle",
+   "effort": "low",
+   "all": {
+    "questions": 39,
+    "answered": 0.7949,
+    "refused": 0.2051,
+    "empty": 0.0,
+    "passage_in_context": 0.4103,
+    "refused_with_passage": 0.0,
+    "cites_passage": 0.2564,
+    "unknown_citation": 0.0,
+    "no_citation": 0.0,
+    "correct": 0.4872,
+    "partly": 0.2821,
+    "wrong": 0.0256,
+    "unsupported": 0.0769,
+    "correct_and_supported": 0.4103,
+    "no_verdict": 0.0,
+    "first_in_context": 0.6667,
+    "cites_first": 0.4359,
+    "second_in_context": 0.6923,
+    "cites_second": 0.5897
+   },
+   "by_kind": {
+    "clause_pair": {
+     "questions": 10,
+     "answered": 0.7,
+     "refused": 0.3,
+     "empty": 0.0,
+     "passage_in_context": 0.5,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.3,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.7,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.1,
+     "correct_and_supported": 0.6,
+     "no_verdict": 0.0,
+     "first_in_context": 0.9,
+     "cites_first": 0.4,
+     "second_in_context": 0.6,
+     "cites_second": 0.6
+    },
+    "reference": {
+     "questions": 14,
+     "answered": 0.7857,
+     "refused": 0.2143,
+     "empty": 0.0,
+     "passage_in_context": 0.4286,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2857,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.3571,
+     "partly": 0.4286,
+     "wrong": 0.0,
+     "unsupported": 0.0714,
+     "correct_and_supported": 0.2857,
+     "no_verdict": 0.0,
+     "first_in_context": 0.8571,
+     "cites_first": 0.7143,
+     "second_in_context": 0.5,
+     "cites_second": 0.3571
+    },
+    "definition": {
+     "questions": 15,
+     "answered": 0.8667,
+     "refused": 0.1333,
+     "empty": 0.0,
+     "passage_in_context": 0.3333,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.4667,
+     "partly": 0.3333,
+     "wrong": 0.0667,
+     "unsupported": 0.0667,
+     "correct_and_supported": 0.4,
+     "no_verdict": 0.0,
+     "first_in_context": 0.3333,
+     "cites_first": 0.2,
+     "second_in_context": 0.9333,
+     "cites_second": 0.8
+    }
+   },
+   "tokens_per_answer": {
+    "in": 1134,
+    "out": 93,
+    "thinking": 16
+   },
+   "answer_words": 56,
+   "citations_per_answer": 1.62,
+   "dollars_per_1000": 0.0994,
+   "dollars_per_1000_at_list_price": 0.1083,
+   "seconds": {
+    "median": 0.59,
+    "p95": 0.97,
+    "slowest": 1.16
+   },
+   "providers": [
+    "particle"
+   ]
+  },
+  "gemma": {
+   "model": "google/gemma-4-31b-it",
+   "provider": "friendli",
+   "effort": "none",
+   "all": {
+    "questions": 39,
+    "answered": 0.8462,
+    "refused": 0.1538,
+    "empty": 0.0,
+    "passage_in_context": 0.4103,
+    "refused_with_passage": 0.0256,
+    "cites_passage": 0.2308,
+    "unknown_citation": 0.0,
+    "no_citation": 0.0,
+    "correct": 0.3333,
+    "partly": 0.4615,
+    "wrong": 0.0513,
+    "unsupported": 0.0,
+    "correct_and_supported": 0.3333,
+    "no_verdict": 0.0,
+    "first_in_context": 0.6667,
+    "cites_first": 0.4615,
+    "second_in_context": 0.6923,
+    "cites_second": 0.5897
+   },
+   "by_kind": {
+    "clause_pair": {
+     "questions": 10,
+     "answered": 0.8,
+     "refused": 0.2,
+     "empty": 0.0,
+     "passage_in_context": 0.5,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.6,
+     "partly": 0.1,
+     "wrong": 0.1,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.6,
+     "no_verdict": 0.0,
+     "first_in_context": 0.9,
+     "cites_first": 0.4,
+     "second_in_context": 0.6,
+     "cites_second": 0.6
+    },
+    "reference": {
+     "questions": 14,
+     "answered": 0.9286,
+     "refused": 0.0714,
+     "empty": 0.0,
+     "passage_in_context": 0.4286,
+     "refused_with_passage": 0.0714,
+     "cites_passage": 0.2857,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.2857,
+     "partly": 0.5714,
+     "wrong": 0.0714,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.2857,
+     "no_verdict": 0.0,
+     "first_in_context": 0.8571,
+     "cites_first": 0.7857,
+     "second_in_context": 0.5,
+     "cites_second": 0.3571
+    },
+    "definition": {
+     "questions": 15,
+     "answered": 0.8,
+     "refused": 0.2,
+     "empty": 0.0,
+     "passage_in_context": 0.3333,
+     "refused_with_passage": 0.0,
+     "cites_passage": 0.2,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.2,
+     "partly": 0.6,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.2,
+     "no_verdict": 0.0,
+     "first_in_context": 0.3333,
+     "cites_first": 0.2,
+     "second_in_context": 0.9333,
+     "cites_second": 0.8
+    }
+   },
+   "tokens_per_answer": {
+    "in": 1205,
+    "out": 80,
+    "thinking": 0
+   },
+   "answer_words": 59,
+   "citations_per_answer": 1.49,
+   "dollars_per_1000": 0.201,
+   "dollars_per_1000_at_list_price": 0.201,
+   "seconds": {
+    "median": 0.73,
+    "p95": 2.78,
+    "slowest": 3.5
+   },
+   "providers": [
+    "friendli"
+   ]
+  }
+ }
+}

@@ -10,6 +10,8 @@ Answer questions about the FAR from retrieved chunks, with citations.
     uv run answer_far.py --limit 10             ten dev questions per model, to read before a full run
     uv run answer_far.py                        all three models, the dev questions
     uv run answer_far.py --gold data/gold/hard.jsonl --output data/answers/hard
+    uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_1200 \
+                         --model glm --words 1200
     uv run answer_far.py --model deepseek       one model
     uv run answer_far.py --ask "When must 52.215-19 be inserted?"
 
@@ -291,16 +293,21 @@ def answer_all(chat, model, questions, contexts):
 
 
 def some(questions, limit, seed=SEED):
-    """`limit` questions, one question type after the other, so that a short run has all types."""
+    """`limit` questions, one question type after the other, so that a short run has all types.
+
+    traps.jsonl and pairs.jsonl have no question type. Their questions are
+    taken by kind.
+    """
     by_type = {}
     for q in questions:
-        by_type.setdefault(q["question_type"], []).append(q)
+        by_type.setdefault(q.get("question_type") or q["kind"], []).append(q)
     for qtype, items in by_type.items():
         random.Random(f"{seed}:{qtype}").shuffle(items)
+    order = [t for t in TYPE_ORDER if t in by_type] + [t for t in by_type if t not in TYPE_ORDER]
     picked = []
     while len(picked) < min(limit, len(questions)):
-        for qtype in TYPE_ORDER:
-            if by_type.get(qtype) and len(picked) < limit:
+        for qtype in order:
+            if by_type[qtype] and len(picked) < limit:
                 picked.append(by_type[qtype].pop())
     wanted = {q["id"] for q in picked}
     return [q for q in questions if q["id"] in wanted]
@@ -412,6 +419,8 @@ def parse_args():
                     help="which questions to answer (default: dev)")
     ap.add_argument("--limit", type=int, metavar="N",
                     help="only N questions, taken in turn from each question type")
+    ap.add_argument("--words", type=int, default=WORDS, metavar="N",
+                    help=f"words of chunk text a model gets to read (default: {WORDS})")
     ap.add_argument("--probe", action="store_true",
                     help="send one question to every model and judge and stop")
     ap.add_argument("--ask", metavar="QUESTION", help="answer one question and print it")
@@ -447,7 +456,7 @@ def main():
             print("warning: these are the test questions. Use them for final numbers only, "
                   "all tuning belongs on dev.", file=sys.stderr)
         vectors = question_vectors(store, questions, args.gold, args.runs)
-        contexts = {q["id"]: context(client, name, q["question"], vector)
+        contexts = {q["id"]: context(client, name, q["question"], vector, args.words)
                     for q, vector in zip(questions, vectors)}
         if args.probe:
             return probe(chat, questions[0]["question"], contexts[questions[0]["id"]])
