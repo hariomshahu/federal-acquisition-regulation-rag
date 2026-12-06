@@ -3,4 +3,5 @@ data/gold/cache/
 data/chunks/*.jsonl
 data/runs/
 data/embeddings/
+data/answers/cache/
 __pycache__/

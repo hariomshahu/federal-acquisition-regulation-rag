@@ -1108,3 +1108,246 @@ The mean chunk length is baked into the stored BM25 values. If the chunks change
 The word numbers are a hash. A question word that is in no chunk could land on the number of a word that is, about once in 290,000 such words. A real word list would rule that out, and I did not think it worth a second file.
 
 Nothing here was run on `test`.
+
+## Answers
+
+Up to here the system gives back passages. This step puts a model behind the retriever. The question and the retrieved chunks go in, and a short answer comes out that names the chunk behind every statement.
+
+I wanted an open-weights model for this, cheap and behind an API, as with the embedding models. Three candidates answered all 466 dev questions of both sets. A fourth, larger model graded every answer, and I checked that judge with a second one and by reading.
+
+### Steps
+
+```bash
+uv run answer_far.py --probe      # one question to every model and judge, at each reasoning setting
+uv run answer_far.py --limit 20   # 20 dev questions per model, to read before the full run
+uv run answer_far.py              # the three models on the 395 dev questions
+uv run answer_far.py --gold data/gold/hard.jsonl --output data/answers/hard
+uv run score_answers.py           # the checks in code, then the judge
+uv run score_answers.py --gold data/gold/hard.jsonl --answers data/answers/hard --output data/eval/hard --second 25 --review 10
+
+uv run answer_far.py --ask "What is the micro-purchase threshold?"
+```
+
+`answer_far.py` needs Qdrant running with the collection from the last section, and `AI_GATEWAY_API_KEY`. The question vectors come out of the cache in `data/embeddings/`, so only the chat models are called. The 1,398 answers took about five minutes and cost $0.19.
+
+`score_answers.py` cost $1.65 for the judge and $0.07 for the second judge. `--no-judge` runs the checks in code and calls nothing.
+
+Both scripts keep every reply in `data/answers/cache/`. A rerun makes no API call, and a run that stops when the credits are gone picks up from there.
+
+`--ask` embeds the question, retrieves, answers with the model I picked and prints the excerpts the answer cites. `--model` asks another one.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `data/answers/<model>.dev.jsonl` | Per question: the chunks the model was given, its answer, the excerpt numbers it cites, tokens, cost, seconds. Three files of 395 lines. |
+| `data/answers/hard/<model>.dev.jsonl` | The same for the 71 hard questions |
+| `data/answers/cache/` | Every reply of every model and judge (not in git, 13 MB) |
+| `data/eval/answers.json`, `data/eval/hard/answers.json` | Per model: the shares below, by question type and style, tokens, cost, seconds, and the agreement of the two judges |
+| `data/eval/answer_verdicts.jsonl`, `data/eval/hard/answer_verdicts.jsonl` | Per answer: the checks and the verdicts |
+| `data/eval/answer_review.md`, `data/eval/hard/answer_review.md` | 20 and 10 answers next to their passage, excerpts and verdicts, for reading |
+
+### What the model reads
+
+The question goes to `retrieve()`. I take the chunks in the order they come back until 600 words are used up, which is the "in 600 words" column of the retrieval tables. That comes to 8 excerpts and 536 words for the average question, about 1,200 tokens with the prompt.
+
+So the retrieval numbers are the ceiling here. For 4 of the 466 questions the labeled passage is not among the excerpts, and no model can do anything about that.
+
+Each excerpt is shown with its number and its header, the path from the part down to the section. All three models get the same excerpts for a question.
+
+### The prompt
+
+```text
+You answer questions about the Federal Acquisition Regulation (FAR). With each question you get numbered excerpts from the FAR.
+
+- Answer only from the excerpts. Do not add anything from memory.
+- After every statement put the number of the excerpt it comes from in square brackets, like [2]. If two excerpts back it, write [1][3].
+- Keep numbers, dollar amounts, dates and section or clause numbers as the excerpts write them.
+- If the excerpt puts a condition or an exception on the rule, say it.
+- Answer what is asked and leave out the rest, in one to four sentences. No introduction, and no list of sources at the end.
+- If the question is only a few keywords, say what the excerpts provide on that subject.
+- If the excerpts do not answer the question, reply with exactly this sentence and nothing else: The excerpts do not answer this question.
+```
+
+The excerpts and the question follow in the user message. Temperature is 0.
+
+The refusal is one fixed sentence so that code can tell a refusal from an answer. The line about keywords is there for the `keyword` questions, which are not questions at all.
+
+### Models
+
+| Short name | Model | Served by | $ per 1M tokens, in / out | Reasoning |
+| --- | --- | --- | --- | --- |
+| `deepseek` | `deepseek/deepseek-v4-flash-0731` | DeepInfra | 0.06 / 0.18 | off |
+| `glm` | `zai/glm-5.3-flash` | Particle | 0.075 / 0.25 | low |
+| `gemma` | `google/gemma-4-31b-it` | Friendli | 0.14 / 0.40 | none to set |
+| `qwen`, the judge | `alibaba/qwen4-max` | Alibaba | 1.50 / 4.50 | low |
+| `kimi`, the second judge | `moonshotai/kimi-k2.6` | Parasail | 0.75 / 3.50 | off |
+
+Gemma is the small model here, 31B parameters. I wanted to know if that size is enough for this task.
+
+`openai/gpt-oss-120b` is not among them. It wrote all 466 questions and picked their quotes, so I would not believe its score on them. None of the five models above had a hand in the data, and the two judges are from other families than the candidates.
+
+Each model is pinned to one host, as the embedding models are. Hosts serve the same weights at different precision and speed, and I want the numbers of the host I would call.
+
+I set reasoning as low as each model takes it, since thinking is billed as output. DeepSeek and Kimi take "none". GLM refuses that, and at "low" it spent 609 thinking tokens on 466 answers. Gemma has no setting.
+
+Particle doubles the price of GLM between 09:00 and 01:30 UTC. My runs were just before 02:00 UTC, so the cost below is the cheap one.
+
+### Scoring
+
+Four things are checked in code for every answer: did the model answer or refuse, is every number in brackets one of the excerpts, is the labeled passage among the excerpts it cites, and was the passage among the excerpts at all.
+
+The rest needs a reader. The judge gets the question, the labeled passage, the quote, the answer and the excerpts the answer cites, and gives two verdicts:
+
+- `correct`: the answer says what the passage says in reply to the question. Correct, partly or wrong. The passage decides. The quote only shows where in the passage the answer sits.
+- `supported`: every statement is backed by the excerpts cited after it. The judge lists the statements that are not.
+
+An answer counts as supported if the judge listed nothing, every citation is a real excerpt and there is at least one.
+
+A refusal is not sent to the judge and counts as not correct, also for the questions where the passage was missing and refusing was right. All shares are over all questions.
+
+I let the judge think at low effort, about 40 tokens a verdict. With reasoning off and the JSON mode of the API, Qwen gave no usable verdict for 3 to 8 of the 30 to 60 answers I tried it on: it returned a list with keys of its own. Without the JSON mode that did not happen. In the full run all 1,391 answers that went to the judge came back with a verdict.
+
+### Results
+
+Percent of the questions. "Correct and supported" is the number I care about: the answer is right and its citations hold.
+
+| Plain questions (395) | Correct and supported | Correct | Partly | Wrong | Refused | Cites the passage |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek` | 97.0 | 97.5 | 1.3 | 0.2 | 1.0 | 96.7 |
+| `glm` | 99.0 | 99.2 | 0.0 | 0.2 | 0.5 | 98.5 |
+| `gemma` | 97.5 | 98.2 | 1.0 | 0.8 | 0.0 | 98.7 |
+
+| Hard questions (71) | Correct and supported | Correct | Partly | Wrong | Refused | Cites the passage |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek` | 95.8 | 95.8 | 2.8 | 0.0 | 1.4 | 98.6 |
+| `glm` | 94.4 | 97.2 | 1.4 | 1.4 | 0.0 | 98.6 |
+| `gemma` | 95.8 | 97.2 | 1.4 | 1.4 | 0.0 | 98.6 |
+
+The passage was among the excerpts for 99.2% of the plain questions and 98.6% of the hard ones.
+
+Both sets together, as counts of 466:
+
+| | `deepseek` | `glm` | `gemma` |
+| --- | --- | --- | --- |
+| Correct and supported | 451 (96.8%) | 458 (98.3%) | 453 (97.2%) |
+| Correct | 453 | 461 | 457 |
+| Partly | 7 | 1 | 5 |
+| Wrong | 1 | 2 | 4 |
+| Refused | 5 | 2 | 0 |
+| Answered, with a statement its excerpts do not back | 3 | 3 | 6 |
+| Cites the labeled passage | 452 | 459 | 460 |
+
+No answer cites a number that is not one of its excerpts, and no answer is without a citation.
+
+Correct and supported by question type, both sets:
+
+| Model | `fact` (239) | `definition` (69) | `clause_selection` (46) | `prescription` (49) | `exception` (39) | `table` (24) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek` | 232 | 66 | 46 | 46 | 37 | 24 |
+| `glm` | 236 | 69 | 46 | 45 | 39 | 23 |
+| `gemma` | 234 | 69 | 45 | 46 | 37 | 22 |
+
+And by style on the hard questions:
+
+| Model | `cited` (25) | `keyword` (25) | `summary` (21) |
+| --- | --- | --- | --- |
+| `deepseek` | 25 | 22 | 21 |
+| `glm` | 23 | 24 | 20 |
+| `gemma` | 23 | 24 | 21 |
+
+Question by question, counting the questions that only one of two models gets correct and supported:
+
+| First model | Second model | Only the first | Only the second | Sign test p |
+| --- | --- | --- | --- | --- |
+| `deepseek` | `glm` | 5 | 12 | 0.14 |
+| `deepseek` | `gemma` | 9 | 11 | 0.82 |
+| `gemma` | `glm` | 4 | 9 | 0.27 |
+
+What an answer takes, on the plain questions. The cost is what the gateway charged:
+
+| Model | Tokens in | Tokens out | Words | $ per 1,000 questions | Median seconds | 95th percentile |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek` | 1,210 | 72 | 55 | 0.086 | 0.8 | 1.8 |
+| `glm` | 1,229 | 71 | 52 | 0.099 | 0.5 | 1.3 |
+| `gemma` | 1,310 | 68 | 50 | 0.211 | 0.6 | 1.6 |
+
+The three models are within 1.5 points of each other, 7 questions of 466. GLM is ahead on the plain set and behind on the hard one, and none of the three paired counts is outside chance. I cannot rank them on this.
+
+They fail on different questions, though. 28 questions have a fault from at least one model, and only 3 of those have one from all three.
+
+Those 3 are the questions where the passage was not among the excerpts. DeepSeek and GLM each refused two of them. On the third, DeepSeek said the excerpts name the prescription but not the contracts it applies to, and GLM answered beside the point. Gemma answered all three, and all three are wrong. On the fourth question without its passage GLM and Gemma were still graded correct, because 52.245-1 was among the excerpts and says the same as the labeled 45.103.
+
+Gemma never gave the refusal sentence in 466 questions. Three questions are far too few to say it cannot, but it is the one thing in these numbers that I would not want in production.
+
+It did refuse once in its own words, and it was right to. One of my questions asks when a notice goes to the "Government Publishing Office". The FAR says GPE, which is the Governmentwide point of entry. Gemma wrote that the excerpts mention no such office. The other two answered as if the question had said GPE, and were graded correct. Gemma's reply cites excerpts, so my code counts it as an answer, and the judge graded it wrong.
+
+DeepSeek has the opposite problem. It refused three `definition` questions with the definition in front of it. All three ask what a term means "in a solicitation", and the definition in 2.101 says nothing about solicitations. I think it took that literally. Those three are all it lost on definitions.
+
+Four of the faults are on 25.504-4. That section has three worked examples whose tables all have columns A, B and C, and my questions ask for a value without saying which example. The models answer from another table or list all three. That is a fault of the questions.
+
+The judge found a statement that its excerpts do not back in 12 of the 1,391 answers. Seven of them I would call slips. DeepSeek turned "at or above $35 million" into a rule for orders below it. GLM added a reason to a determination that its excerpt only names. Gemma wrote that the proceeds of scrap are credited with the costs, where the FAR credits the costs with the proceeds. The other five are less than that: the same clumsy paraphrase of one condition in 19.1406 by two models, a fact cited to the excerpt next to the one that has it, Gemma's refusal above, and one statement that I think its excerpt does back.
+
+The answers are about 50 words long. Between 33 and 41 of each model's 466 run over 100 words, more than the four sentences I asked for. The judge does not mark that down.
+
+### The small model
+
+Gemma at 31B is not behind the other two: 453 of 466, between DeepSeek and GLM. For copying the right sentence out of eight excerpts and putting a number behind it, that size is enough.
+
+It is not the cheap one here. Friendli charges about twice the token price of the other two hosts, so an answer costs $0.21 per 1,000 against $0.09 and $0.10. And it is the model that answered when it should have refused.
+
+### The judge
+
+Kimi graded 100 of the answers, 75 plain and 25 hard, drawn at random over the three models. It gave the same verdict as Qwen on `correct` for 90 and on `supported` for 92. In all ten differences on `correct`, Qwen said correct and Kimi said partly (8) or wrong (2). On `supported`, Qwen passed 7 answers that Kimi did not, and Kimi 1 that Qwen did not.
+
+Eleven answers have a difference on either verdict, and I read those against the passage and the excerpts.
+
+In seven I agree with Qwen. Three times Kimi calls a statement unsupported that is extra detail from a second excerpt, cited and backed by it. Once it lists a left-out clause as an unsupported statement, and once it misreads the excerpt. It grades "partly" an answer for leaving out something the question did not ask for. And it grades "wrong" an answer that gives the totals of all three tables of 25.504-4, the right one among them.
+
+In two Kimi has a point. One answer names three prompt payment clauses where the wording of the question fits one. The other turns "lump-sum pricing shall be used in preference to unit pricing except when" into "unit pricing is used in preference when", which is more than the FAR says. Qwen passed both as correct.
+
+The last two are a matter of grading. In one, both judges flag the same sentence and differ on correct against partly. In the other, Qwen is the stricter one, about a garbled paraphrase.
+
+So on `correct` Qwen is the more lenient judge, and two answers in a hundred that it should not have passed is my estimate of how far that number is too high. Seven of the eleven are Gemma answers, of 38 in the sample. A stricter judge would move Gemma down more than the other two.
+
+I also read the 30 answers in the two review files, half of them ones the judge found fault with, and every answer in the full run that it did not grade correct and supported. I agree with nearly all of those verdicts. The exceptions are above: one `supported` verdict I would have given the other way, and the GPE question, where the judge follows a wrong question.
+
+Qwen is also not consistent. DeepSeek and Gemma both answered a question about column C with the three totals, in nearly the same words. DeepSeek got "correct" for it and Gemma "partly".
+
+Each of these is a difference of one answer, and the three models are 2 to 7 answers apart.
+
+### The model
+
+I am taking `zai/glm-5.3-flash` on Particle.
+
+The score did not decide it. With the three models inside 1.5 points, and a judge that moves single answers, I would have accepted any of them on that number.
+
+What decided it is the rest. GLM is the fastest, 0.5 seconds for the median answer and 1.3 at the 95th percentile, against 0.8 and 1.8 for DeepSeek. Its two refusals are both on questions where the passage was missing, which is when I want a refusal. DeepSeek refused three questions it had the answer to, and Gemma answered all three it had no answer to.
+
+Cost does not separate them. The cheapest and the dearest are 12 cents apart per 1,000 questions. GLM at Particle's peak price would be about $0.20, the same as Gemma.
+
+DeepSeek on DeepInfra is the second choice. It is at another host, so it can stand in when Particle is down, and its three refusals look like something a line in the prompt could fix. I have not tried that.
+
+### How far to trust this
+
+The questions are too easy to rank these models, as they were for the retrievers. One model wrote every question while looking at the passage, and the answer is usually one sentence of it. All three candidates mostly copy that sentence. 97 to 99% says that the task as I set it is solved, not that the answers to real questions will be this good.
+
+No question needs two sections. Real ones do: a clause and its prescription, a rule and the definition it leans on. Nothing here measures whether a model can put two excerpts together.
+
+No question is one the FAR does not answer. Refusing was tested by accident, on the three questions that retrieval lost. What I said about Gemma and DeepSeek rests on three questions each.
+
+Retrieval is close to perfect on these questions, so the models nearly always had the passage, usually at the top. What they do with a context that holds only something similar I saw three times.
+
+`correct` and `supported` are the opinion of one model. The second judge disagrees on about one answer in ten, mostly by being stricter. I read 53 of the 1,391 answers myself, picked towards the faulty ones, so I know little about the answers both judges passed.
+
+The second judge saw a random sample, and nearly all of it is answers that Qwen passed. It can show that Qwen is too lenient. It says next to nothing about the answers Qwen marked down.
+
+I wrote the prompt, ran 20 questions, read the answers and changed the judge's instructions before the full run. Those 20 are dev questions and they are in the numbers.
+
+The seconds are from my laptop with four requests in flight, in one run of five minutes. A host is slower when it is busy, and I did not measure it at Particle's peak hours.
+
+The cost is what the gateway charged, and for GLM that includes a discount for the cached start of the prompt: $0.099 where the list price gives $0.110. A service with fewer questions per minute may not get it.
+
+Each question was answered once. Temperature 0 does not make a hosted model repeat itself word for word.
+
+Nothing here was run on `test`.
