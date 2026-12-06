@@ -1,0 +1,14 @@
+# Qdrant for local work: docker compose up -d
+# The port is on this machine only, and there is no key.
+name: far-rag
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+
+volumes:
+  qdrant_storage:

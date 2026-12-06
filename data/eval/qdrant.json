@@ -1,0 +1,109 @@
+{
+ "collection": "far_paragraph_voyage4l",
+ "qdrant": "1.20.3",
+ "points": 13580,
+ "segments": 5,
+ "indexed_vectors": 27160,
+ "hnsw": {
+  "m": 16,
+  "ef_construct": 100,
+  "hnsw_ef": 256
+ },
+ "gold": "data/gold/gold.jsonl",
+ "split": "dev",
+ "questions": 395,
+ "numbered_questions": 0,
+ "top": 50,
+ "bm25_weight": 0.5,
+ "runs": {
+  "dense": "qdrant_dense_voyage4l.paragraph.header_text.dev.jsonl",
+  "bm25": "qdrant_bm25.paragraph.header_text.dev.jsonl",
+  "numbered": "qdrant_numbered_voyage4l.paragraph.header_text.dev.jsonl"
+ },
+ "agreement": {
+  "default_ef": {
+   "reference": "dense_voyage4l",
+   "questions": 395,
+   "same_first": 395,
+   "same_top10_in_order": 390,
+   "same_top10": 390,
+   "top10_differs": [
+    "definition-8.401-ca7b1214",
+    "clause_selection-52.216-23",
+    "prescription-52.216-23",
+    "fact-18.102-2b78712f",
+    "fact-38.101-922933bc"
+   ],
+   "shared_of_top": 0.9933,
+   "largest_score_gap": 0.0001
+  },
+  "dense": {
+   "reference": "dense_voyage4l",
+   "questions": 395,
+   "same_first": 395,
+   "same_top10_in_order": 395,
+   "same_top10": 395,
+   "top10_differs": [],
+   "shared_of_top": 0.9984,
+   "largest_score_gap": 0.0001
+  },
+  "exact": {
+   "reference": "dense_voyage4l",
+   "questions": 395,
+   "same_first": 395,
+   "same_top10_in_order": 395,
+   "same_top10": 395,
+   "top10_differs": [],
+   "shared_of_top": 0.9992,
+   "largest_score_gap": 0.0001
+  },
+  "bm25": {
+   "reference": "bm25",
+   "questions": 395,
+   "same_first": 395,
+   "same_top10_in_order": 395,
+   "same_top10": 395,
+   "top10_differs": [],
+   "shared_of_top": 0.9996,
+   "largest_score_gap": 0.0001
+  },
+  "numbered": {
+   "reference": "bm25 and dense_voyage4l, fused",
+   "questions": 395,
+   "same_first": 395,
+   "same_top10_in_order": 395,
+   "same_top10": 395,
+   "top10_differs": [],
+   "shared_of_top": 0.9984,
+   "largest_score_gap": 0.000255
+  }
+ },
+ "milliseconds_per_query": {
+  "default_ef": {
+   "median": 3.25,
+   "p95": 3.94,
+   "slowest": 10.8
+  },
+  "dense": {
+   "median": 3.56,
+   "p95": 4.36,
+   "slowest": 20.6
+  },
+  "exact": {
+   "median": 3.59,
+   "p95": 4.35,
+   "slowest": 7.23
+  },
+  "bm25": {
+   "median": 2.27,
+   "p95": 2.95,
+   "slowest": 5.98
+  },
+  "numbered": {
+   "median": 3.48,
+   "p95": 4.23,
+   "slowest": 6.58
+  }
+ },
+ "note": "A query is one request from this machine to Qdrant on localhost, one at a time, with the answer parsed. retrieve() is one or two of them and the fusion."
+}

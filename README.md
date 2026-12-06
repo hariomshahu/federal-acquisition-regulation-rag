@@ -949,3 +949,162 @@ The plain set cannot say anything about the rule, because none of its questions 
 Of the nine hard questions that the picked setting does not have first, seven are `keyword` queries. That style is the closest I have to what people type into a search box, and it is the one where this setting does nothing. The equal vote had two more of them first.
 
 Nothing here was run on `test`. The setting is fixed now, and the test split of both question files is there to check it once.
+
+## Qdrant index
+
+Up to here every search ran inside a script: numpy for the dense vectors, `bm25s` for BM25, both built in memory on every run. This step puts the retriever I picked into [Qdrant](https://qdrant.tech), in Docker on my laptop. One collection holds the Voyage vector and BM25 for every `paragraph` chunk.
+
+Nothing about the retrieval was supposed to change, so the test is simple: Qdrant has to give back the rankings I already have.
+
+### Steps
+
+```bash
+docker compose up -d              # Qdrant 1.20.3 on localhost:6333
+uv run index_qdrant.py            # paragraph chunks and their Voyage vectors into one collection
+uv run search_qdrant.py           # search with the dev questions, compare with the runs in data/runs/
+uv run search_qdrant.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+uv run score_runs.py
+uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard --output data/eval/hard
+
+uv run bench_qdrant.py            # the dense search with 1, 5, 20 and 50 questions in flight
+uv run search_qdrant.py --ask "When must 52.215-19 be inserted?"
+```
+
+`index_qdrant.py` embeds nothing. It reads the vectors that `search_dense.py` left in `data/embeddings/` and stops if a chunk has none. It takes about 9 seconds. `--recreate` drops the collection first, and `--strategy` and `--model` load another chunk file or another model into a collection of its own.
+
+`search_qdrant.py` reads the question vectors from the same cache, so it calls no API either. `--ask` is the exception. It embeds the one question through the gateway, which needs `AI_GATEWAY_API_KEY`, and prints the five chunks that come back.
+
+`bench_qdrant.py` sends the dev questions from several clients at once, through the exact search and through the HNSW graph. `--clients` and `--rounds` change the load. It takes about 20 seconds.
+
+All three scripts look for Qdrant at `QDRANT_URL`, from the environment or `.env`, and at `http://localhost:6333` without it.
+
+### Output
+
+| File | Contents |
+| --- | --- |
+| `compose.yml` | Qdrant 1.20.3, the port open on this machine only, the data in a Docker volume |
+| `far_paragraph_voyage4l` | The collection, 13,580 points |
+| `data/runs/qdrant_dense_voyage4l.paragraph.header_text.dev.jsonl` | Dense search in Qdrant (not in git) |
+| `data/runs/qdrant_bm25.paragraph.header_text.dev.jsonl` | BM25 in Qdrant (not in git) |
+| `data/runs/qdrant_numbered_voyage4l.paragraph.header_text.dev.jsonl` | `retrieve()`, the retriever from the last section (not in git) |
+| `data/runs/hard/qdrant_*` | The same three runs for the hard questions (not in git) |
+| `data/eval/qdrant.json`, `data/eval/hard/qdrant.json` | Agreement with the runs of the other scripts, and the time per query |
+| `data/eval/qdrant_load.json` | The time per query with 1 to 50 questions in flight, exact and HNSW |
+| `data/eval/scores.json`, `data/eval/hard/scores.json` | Now 39 and 54 runs |
+
+### The collection
+
+A point is a chunk. It has two vectors and the chunk as payload.
+
+`dense` is the Voyage vector of `header` + `text`, 1,024 numbers, compared by cosine. Qdrant builds an HNSW graph over these.
+
+`bm25` is a sparse vector with one entry per word of `header` + `text`. BM25 has a part that depends on the chunk and a part that depends on the whole collection. The chunk part is how often the word is in the chunk, set against the length of the chunk: `tf / (tf + k1 * (1 - b + b * length / mean length))`. That is the number I store. The collection part is how rare the word is, and Qdrant multiplies it in at query time when the sparse vector is created with the IDF modifier. The question is sent as the count of each of its words. The tokens, `k1` and `b` are those of `search_bm25.py`.
+
+A sparse vector wants a number for every word, not the word. I use the CRC32 of the word, so there is no word list to keep next to the collection. The 14,940 different words of the chunk file all get a number of their own, and the script stops if two ever share one.
+
+The payload is the chunk as it is in the chunk file, plus `order`, its position in the FAR. `part`, `kind` and `section_number` have a payload index, for filters like "only part 52" later. No search uses them yet.
+
+The point id is a UUID made from the chunk id, so a second run writes over the same points.
+
+The fusion is not in Qdrant. It can do reciprocal rank fusion on the server, and with a weight per ranking, but its weighted formula is not the `w / (60 + rank)` that I picked the 0.5 with. So `retrieve()` asks Qdrant for the dense ranking, asks for the BM25 ranking if the question names a section or clause, and puts them together with the same `fuse()` as `fuse_runs.py`.
+
+With Qdrant's defaults the 13,580 points ended up in four segments of 2,592 to 5,056 points, each with its own HNSW graph, and a fifth that is empty. The container uses about 630 MB of memory and the volume about 570 MB of disk.
+
+### Same rankings
+
+Each Qdrant search against the run it should repeat. "Same top 10" is the number of questions with the same ten chunks in the same order:
+
+| Qdrant search | Compared with | Plain, same top 10 (395) | Plain, shared in the top 50 | Hard, same top 10 (71) | Hard, shared in the top 50 |
+| --- | --- | --- | --- | --- | --- |
+| Dense, exact | `dense_voyage4l` | 395 | 99.9% | 71 | 100.0% |
+| Dense, HNSW as Qdrant sets it | `dense_voyage4l` | 390 | 99.3% | 71 | 99.8% |
+| Dense, HNSW with `hnsw_ef` 256 | `dense_voyage4l` | 395 | 99.8% | 71 | 99.9% |
+| BM25 | `bm25` | 395 | 100.0% | 71 | 99.8% |
+| `retrieve()` | `bm25` and `dense_voyage4l`, fused at 0.5 for numbered questions | 395 | 99.8% | 71 | 99.9% |
+
+The exact search is the check on the vectors. It skips the HNSW graph and compares the question with every chunk, which is what numpy did. It gives the same ten chunks in the same order for all 466 questions, and no score is off by more than 0.0001, the last digit I keep.
+
+BM25 was the part I was less sure of, because the formula is cut in two and Qdrant does one half. It comes out the same: the same top 10 for every question, and again no score more than 0.0001 apart. What is missing from 100% in the top 50 is ties: two chunks with the same score at rank 50, and each side keeps another one.
+
+HNSW is approximate, and with Qdrant's own setting it showed. I built the collection three times. Each time 4 or 5 of the 395 plain questions, and 0 or 1 of the 71 hard ones, came back with another top 10 than the exact search. The first chunk was always right, but in one build a question lost the chunks at ranks 2 and 3.
+
+`hnsw_ef` is how many candidates the search keeps while it walks the graph. Left alone, Qdrant gave me the same results as with 100. In the first build, against the exact search in Qdrant:
+
+| `hnsw_ef` | Plain, same top 10 (395) | Chunks missing from the top 50 (of 19,750) | Hard, same top 10 (71) |
+| --- | --- | --- | --- |
+| 64 | 384 | 232 | 70 |
+| 100 | 391 | 99 | 70 |
+| 128 | 392 | 65 | 71 |
+| 200 | 395 | 18 | 71 |
+| 256 | 395 | 12 | 71 |
+| 512 | 395 | 3 | 71 |
+| 1,000 | 395 | 0 | 71 |
+
+I set it to 256. From 200 on the top 10 is that of the exact search for every question, and at 256 that held in all three builds. What it still misses is further down: the best missing chunk was at rank 19 in the first build and at rank 13 in the last. `search_qdrant.py` prints the row for Qdrant's setting next to the one for 256 on every run, and `--ef` tries another value.
+
+Scored, the three Qdrant runs have the numbers of the runs they repeat in every column of `score_runs.py`. Questions with the passage first, and with it within 600 words:
+
+| Run | Plain first (395) | Plain in 600 words | Hard first (71) | Hard in 600 words |
+| --- | --- | --- | --- | --- |
+| `qdrant_bm25` | 269 | 372 | 46 | 65 |
+| `qdrant_dense_voyage4l` | 333 | 392 | 56 | 70 |
+| `qdrant_numbered_voyage4l` | 333 | 392 | 62 | 70 |
+
+The last row is the retriever: 84.3% first and 99.2% within 600 words on the plain questions, 87.3% and 98.6% on the hard ones, as in the last section. The rank of the passage is the same for every question in all three pairs of runs.
+
+The collection is still there after `docker compose down` and `up`. The runs I wrote after the restart are byte for byte those from before.
+
+### Speed
+
+Milliseconds per query on the plain questions. One query at a time from Python on the same machine, with the HTTP round trip and the parsing of the answer in it:
+
+| Query | Median | 95th percentile |
+| --- | --- | --- |
+| Dense, HNSW as Qdrant sets it | 3.2 | 3.9 |
+| Dense, HNSW with `hnsw_ef` 256 | 3.6 | 4.4 |
+| Dense, exact | 3.6 | 4.3 |
+| BM25 | 2.3 | 3.0 |
+| `retrieve()` | 3.5 | 4.2 |
+
+On the hard questions, where 25 of 71 need both queries, `retrieve()` has a median of 3.6 and a 95th percentile of 5.9. The numbers move by about half a millisecond from one run to the next.
+
+The exact search is as fast as the graph. I wrote in "Dense and hybrid" that under 14,000 chunks an index would not save anything, and that holds.
+
+One question at a time says little about a service, so I also sent the questions from several clients at once. Each client sends its next question as soon as the answer to the last one is in, and every one of the 395 questions goes out five times at each load. This is the dense query only, sent as plain HTTP without the Qdrant client library. Milliseconds a client waited for an answer:
+
+| Questions in flight | Exact, median | Exact, 95th | HNSW 256, median | HNSW 256, 95th | Queries per second |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1.8 | 2.0 | 1.8 | 2.5 | 500 |
+| 5 | 3.5 | 4.9 | 3.7 | 5.3 | 1,300 |
+| 20 | 11.5 | 22.6 | 11.8 | 21.3 | 1,500 |
+| 50 | 30.4 | 61.6 | 28.2 | 54.8 | 1,500 |
+
+The two are the same at every load. I ran it three times, and the 95th percentile at 50 clients was 53 to 62 milliseconds for the exact search and 55 to 58 for the graph. Whichever is ahead in one run is behind in the next.
+
+Qdrant levels off at about 1,500 queries a second on this laptop, and from there more clients only wait longer. To see if my client was the limit I sent the same load from ten processes. The numbers were the same, with Qdrant on about 7 of the 10 cores.
+
+With one client an answer takes 1.8 milliseconds, of which Qdrant reports 1.3 as its own. The 3.6 in the first table is the same query through the Python client library, so half of that was the library. A new question also has to be embedded first, which is a call to the gateway that I did not time here, and it will be the slow part.
+
+### Decisions
+
+`retrieve()` uses the HNSW graph with `hnsw_ef` 256, where the last section said exact search. On these 466 questions the two give the same top 10, so the numbers stand. I could have set `exact` and had no approximation to think about, at the same speed with one client or with fifty. I kept the graph because the approximation is the one thing a vector database changes about the retrieval, and I wanted it measured now and not found later. At this size it is a choice between two equal things, and the exact search is one option away.
+
+BM25 lives in Qdrant too, not in a `bm25s` index next to it. Both rankings then come from the same points, and one filter will apply to both.
+
+Each chunk strategy and model has its own collection, `far_<strategy>_<model>`. Changing either means building a new collection, and the old one can stay until the new one is checked.
+
+### Limits
+
+This is a database on my laptop. One node, no API key, no TLS, the port bound to `127.0.0.1`. Nothing here says how to run it on a server.
+
+The load test has its clients on the same machine as Qdrant, sharing the cores, and no network in between. It times the dense query only. BM25 under load and the embedding call are not in it, and I did not set a latency target to hold it against.
+
+`hnsw_ef` 256 was picked on the questions it is reported on, and a graph is built a little differently every time. Three builds agreeing is what I have.
+
+A second `index_qdrant.py` run without `--recreate` writes over the points, and Qdrant then left three segments too small for its indexing threshold, without a graph. Those are searched exactly, so nothing gets worse, but the script reports 22,092 of 27,160 vectors indexed where a fresh build has all of them. For a clean collection I use `--recreate`.
+
+The mean chunk length is baked into the stored BM25 values. If the chunks change, the collection has to be built again, not patched.
+
+The word numbers are a hash. A question word that is in no chunk could land on the number of a word that is, about once in 290,000 such words. A real word list would rule that out, and I did not think it worth a second file.
+
+Nothing here was run on `test`.

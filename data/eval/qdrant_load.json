@@ -1,0 +1,132 @@
+{
+ "collection": "far_paragraph_voyage4l",
+ "qdrant": "1.20.3",
+ "points": 13580,
+ "segments": 5,
+ "indexed_vectors": 27160,
+ "gold": "data/gold/gold.jsonl",
+ "split": "dev",
+ "questions": 395,
+ "rounds": 5,
+ "top": 50,
+ "hnsw_ef": 256,
+ "searches": {
+  "exact": {
+   "1": {
+    "queries": 1975,
+    "queries_per_second": 506,
+    "waited_ms": {
+     "median": 1.84,
+     "p95": 2.03,
+     "slowest": 5.08
+    },
+    "in_qdrant_ms": {
+     "median": 1.27,
+     "p95": 1.31,
+     "slowest": 1.75
+    }
+   },
+   "5": {
+    "queries": 1975,
+    "queries_per_second": 1343,
+    "waited_ms": {
+     "median": 3.53,
+     "p95": 4.87,
+     "slowest": 6.94
+    },
+    "in_qdrant_ms": {
+     "median": 2.02,
+     "p95": 3.05,
+     "slowest": 5.0
+    }
+   },
+   "20": {
+    "queries": 1975,
+    "queries_per_second": 1468,
+    "waited_ms": {
+     "median": 11.52,
+     "p95": 22.58,
+     "slowest": 84.76
+    },
+    "in_qdrant_ms": {
+     "median": 6.84,
+     "p95": 14.69,
+     "slowest": 62.89
+    }
+   },
+   "50": {
+    "queries": 1975,
+    "queries_per_second": 1474,
+    "waited_ms": {
+     "median": 30.39,
+     "p95": 61.56,
+     "slowest": 116.52
+    },
+    "in_qdrant_ms": {
+     "median": 16.63,
+     "p95": 41.56,
+     "slowest": 93.5
+    }
+   }
+  },
+  "hnsw": {
+   "1": {
+    "queries": 1975,
+    "queries_per_second": 475,
+    "waited_ms": {
+     "median": 1.78,
+     "p95": 2.54,
+     "slowest": 53.53
+    },
+    "in_qdrant_ms": {
+     "median": 1.16,
+     "p95": 1.52,
+     "slowest": 50.18
+    }
+   },
+   "5": {
+    "queries": 1975,
+    "queries_per_second": 1260,
+    "waited_ms": {
+     "median": 3.73,
+     "p95": 5.31,
+     "slowest": 7.18
+    },
+    "in_qdrant_ms": {
+     "median": 2.18,
+     "p95": 3.31,
+     "slowest": 5.54
+    }
+   },
+   "20": {
+    "queries": 1975,
+    "queries_per_second": 1513,
+    "waited_ms": {
+     "median": 11.81,
+     "p95": 21.32,
+     "slowest": 32.74
+    },
+    "in_qdrant_ms": {
+     "median": 7.16,
+     "p95": 15.37,
+     "slowest": 29.86
+    }
+   },
+   "50": {
+    "queries": 1975,
+    "queries_per_second": 1576,
+    "waited_ms": {
+     "median": 28.17,
+     "p95": 54.81,
+     "slowest": 91.37
+    },
+    "in_qdrant_ms": {
+     "median": 17.19,
+     "p95": 37.52,
+     "slowest": 86.28
+    }
+   }
+  }
+ },
+ "note": "Each client sends its next query when the answer to the last one is in. waited_ms is from sending the request to having read the answer, in_qdrant_ms is the time field of the answer. Client and Qdrant are on the same machine."
+}
