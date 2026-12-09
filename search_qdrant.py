@@ -11,17 +11,19 @@ Search the Qdrant collection, and check it against the runs it has to repeat.
                             --output data/eval/hard
     uv run search_qdrant.py --ask "When must 52.215-19 be inserted?"
 
-retrieve() is the retriever that came out of the experiments: the nearest
+retrieve() is the retriever that came out of the experiments. The nearest
 chunks by the dense vector, and if the question names a section or clause
 ("52.216-8", "19.1406") the BM25 ranking fused in at half weight. Both
 rankings come from Qdrant. The fusion is fuse() of fuse_runs.py, here in
-Python, because that is the formula the weight was picked with.
+Python, because that is the formula the weight was picked with. Then hop.py
+follows the section a top chunk cites and the defined term it uses, and
+puts those chunks in after the first 250 words.
 
 For the questions of a gold file it writes three runs into data/runs/
 
     qdrant_dense_<model>.<strategy>.header_text.<split>.jsonl      dense only
     qdrant_bm25.<strategy>.header_text.<split>.jsonl               BM25 only
-    qdrant_numbered_<model>.<strategy>.header_text.<split>.jsonl   retrieve()
+    qdrant_numbered_<model>.<strategy>.header_text.<split>.jsonl   before the hop
 
 and compares each with the run of search_dense.py, search_bm25.py and
 fuse_runs.py that it should be equal to. The dense search is done twice, with
@@ -48,6 +50,7 @@ from pathlib import Path
 from qdrant_client import models
 
 from fuse_runs import FAR_NUMBER, fuse
+from hop import apply
 from index_qdrant import DENSE, SPARSE, collection_name, connect, point_id, token_id
 from search_bm25 import tokens
 from search_dense import (MODELS, STRATEGIES, TOP, Gateway, Stop, Store, Unreachable,
@@ -94,18 +97,31 @@ def bm25_search(client, name, question, top):
     return in_order(found.points, top)
 
 
-def retrieve(client, name, question, vector, top=TOP, ef=HNSW_EF):
-    """The chunks for a question, as (chunk id, score) pairs.
+def fused(client, name, question, vector, top=TOP, ef=HNSW_EF):
+    """The dense ranking, and BM25 fused in when the question names a section.
 
-    The dense ranking, and for a question that names a section or clause the
-    BM25 ranking fused in. The scores are those of the fusion, for every
-    question, so that they are on one scale.
+    The scores are those of the fusion, for every question, so that they are
+    on one scale. This is the ranking search_qdrant.py compares with the
+    earlier runs. retrieve() follows the citation after it.
     """
     dense = [c for c, _ in dense_search(client, name, vector, top, ef=ef)]
     if not FAR_NUMBER.search(question):
         return fuse([], dense, top, 0)
     bm25 = [c for c, _ in bm25_search(client, name, question, top)]
     return fuse(bm25, dense, top, BM25_WEIGHT)
+
+
+def retrieve(client, name, question, vector, top=TOP, ef=HNSW_EF):
+    """The chunks for a question, as (chunk id, score) pairs.
+
+    fused(), then the section a top chunk cites and the defined term it uses.
+    A fetched chunk has no fusion score, so its score is 0. The order of the
+    list is the ranking.
+    """
+    ranked = fused(client, name, question, vector, top, ef)
+    scores = {chunk_id: score for chunk_id, score in ranked}
+    followed = apply(question, [chunk_id for chunk_id, _ in ranked])
+    return [(chunk_id, scores.get(chunk_id, 0.0)) for chunk_id in followed[:top]]
 
 
 def question_vectors(store, questions, gold, runs):
@@ -174,7 +190,7 @@ def ask(client, name, store, question, top, ef):
     found = FAR_NUMBER.search(question)
     print(f"{question}\n  " + (f"names {found.group()}: dense and BM25, fused" if found else
                                "no section or clause number: dense only")
-          + f", {took:.0f} ms in Qdrant\n")
+          + f", then the citation, {took:.0f} ms\n")
     for rank, (chunk_id, _) in enumerate(results, 1):
         chunk = chunks[chunk_id]
         text = " ".join(chunk["text"].split())
@@ -262,7 +278,9 @@ def main():
         timed("dense", q, dense_search, vector, args.top, False, args.ef)
         timed("exact", q, dense_search, vector, args.top, True)
         timed("bm25", q, bm25_search, q["question"], args.top)
-        timed("numbered", q, retrieve, q["question"], vector, args.top, args.ef)
+        # the file and the agreement are the ranking before the citation hop.
+        # retrieve() is that ranking with the hop, which is what answer_far.py reads.
+        timed("numbered", q, fused, q["question"], vector, args.top, args.ef)
 
     # what fuse_runs.py --bm25-weight 0.5 --numbered-only makes of the two reference runs
     ref_numbered = {}
@@ -279,7 +297,7 @@ def main():
         write_run(args.runs / file, questions, runs[kind])
 
     labels = {"default_ef": "dense, Qdrant's ef", "dense": f"dense, ef {args.ef}",
-              "exact": "dense, exact", "bm25": "BM25", "numbered": "retrieve()"}
+              "exact": "dense, exact", "bm25": "BM25", "numbered": "fused, before the hop"}
     fused = f"bm25 and dense_{args.model}, fused"
     references = {"default_ef": (f"dense_{args.model}", ref_dense),
                   "dense": (f"dense_{args.model}", ref_dense),
@@ -316,7 +334,8 @@ def main():
         "numbered_questions": numbered, "top": args.top, "bm25_weight": BM25_WEIGHT,
         "runs": files, "agreement": agree, "milliseconds_per_query": speed,
         "note": "A query is one request from this machine to Qdrant on localhost, one at a "
-                "time, with the answer parsed. retrieve() is one or two of them and the fusion.",
+                "time, with the answer parsed. The fused row is one or two of them and the "
+                "fusion. retrieve() is that ranking with the citation hop of hop.py.",
     }
     (args.output / "qdrant.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     print(f"\n  wrote      {args.runs}/qdrant_*.{tail}")

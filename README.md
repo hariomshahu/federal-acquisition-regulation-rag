@@ -986,7 +986,7 @@ All three scripts look for Qdrant at `QDRANT_URL`, from the environment or `.env
 | `far_paragraph_voyage4l` | The collection, 13,580 points |
 | `data/runs/qdrant_dense_voyage4l.paragraph.header_text.dev.jsonl` | Dense search in Qdrant (not in git) |
 | `data/runs/qdrant_bm25.paragraph.header_text.dev.jsonl` | BM25 in Qdrant (not in git) |
-| `data/runs/qdrant_numbered_voyage4l.paragraph.header_text.dev.jsonl` | `retrieve()`, the retriever from the last section (not in git) |
+| `data/runs/qdrant_numbered_voyage4l.paragraph.header_text.dev.jsonl` | The ranking before the citation hop, dense or fused (not in git) |
 | `data/runs/hard/qdrant_*` | The same three runs for the hard questions (not in git) |
 | `data/eval/qdrant.json`, `data/eval/hard/qdrant.json` | Agreement with the runs of the other scripts, and the time per query |
 | `data/eval/qdrant_load.json` | The time per query with 1 to 50 questions in flight, exact and HNSW |
@@ -1618,3 +1618,124 @@ The judges agree on half of the pair answers. I trust the split by "both passage
 The 1,200 words were tried with one model, once.
 
 Nothing here was run on `test`, and the `test` questions of both files are unread. About a quarter of them are probably bad.
+
+## Finding the second passage
+
+The last section leaves the retriever as the limit. One search brings both passages for 16 of the 39 pair questions, and GLM is right about three times in four once both are in front of it. I left the prompt alone and tried three changes to the ranking, in order. A change had to raise that 16, and the plain set had to stay at 99.2% within 600 words. GLM was asked again only after the ranking had moved. `test` is still unread.
+
+`retrieve()` is that dense search with the citation hop after it. The situating lines are not in it. What follows is the ranking, scored the same way as the table in the last section, then GLM on the ranking that held, then GLM again through `retrieve()` with no run file.
+
+### Steps
+
+```bash
+uv run rerank.py --probe
+uv run rerank.py
+uv run rerank.py --gold data/gold/pairs.jsonl --runs data/runs/pairs --output data/runs/rerank_pairs
+uv run score_runs.py --runs data/runs/rerank --gold data/gold/gold.jsonl --output data/eval/rerank
+
+uv run hop.py
+uv run hop.py --gold data/gold/pairs.jsonl --runs data/runs/pairs --output data/runs/hop_pairs
+uv run score_runs.py --runs data/runs/hop --gold data/gold/gold.jsonl --output data/eval/hop
+
+uv run context.py
+uv run score_runs.py --runs data/runs/context --gold data/gold/gold.jsonl --output data/eval/context
+
+uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_context \
+                     --model glm --ranking data/runs/context_pairs/context.paragraph.header_text.dev.jsonl
+uv run score_answers.py --gold data/gold/pairs.jsonl --answers data/answers/pairs_context \
+                        --output data/eval/pairs_context --second 20 --review 10
+
+uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_hop --model glm
+uv run score_answers.py --gold data/gold/pairs.jsonl --answers data/answers/pairs_hop \
+                        --output data/eval/pairs_hop --second 20 --review 10
+```
+
+`score_runs.py` counts a hit as soon as one passage is found, which is the wrong number for a pair, so I point it at the plain questions. The pair counts are what the three scripts print. The pair runs are in `data/runs/rerank_pairs/`, `hop_pairs/` and `context_pairs/`.
+
+### The three changes
+
+The reranker reorders the top 50. It cannot bring in a passage the search never returned. The model is Cohere rerank v3.5, through the same gateway, and the gateway serves it from Bedrock. Each chunk is sent as its header and its text. 434 questions, the 395 plain ones and the 39 pairs, cost $0.87, at $2 per 1,000 searches. A second run is free. The replies are in `data/runs/cache/rerank/`.
+
+The citation hop sends nothing to an API. From the first two chunks it reads the section numbers they cite and the longest defined term they use. A term has to be at least a few words. "Contract" is in half the FAR. For a cited section it takes the chunk BM25 ranks first for the question, or, if the question shares no words with that section, the paragraph that names the section the citation was read in. A term brings the chunk that defines it. I put those chunks in after the first 250 words. Putting them straight after the first chunk knocked 14 plain questions out of the 600 words.
+
+The situating line is only for chunks that are still outside the 600 words after that. There were 17. I did not re-embed the other 13,563. The line comes from the parse. A definition is followed by a sentence that uses the term, a clause or a prescribing section first, and otherwise the later section of the same part. A paragraph that names a clause is followed by that clause's opening. A paragraph that cites a section is followed by the paragraph it cites. A bare section number would not help, because these questions do not contain one. Voyage embeds the line plus the chunk. Where the line from the parse still missed, Nemotron, the writer from the last section, wrote one sentence from the chunk and the linked text. It did not see the question. A line that still left its own chunk outside the 600 words was taken off again. Left on, it pushed one plain question's passage off the top rank, and the pair still missed. The writer cost $0.01 for 17 sentences. The re-embed was two calls and came to well under a cent.
+
+### Results
+
+Both passages, of the 39 dev pairs:
+
+| Ranking | `clause_pair` (10) | `reference` (14) | `definition` (15) | In 600 words | In 1,200 words | In the top 50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dense, Voyage | 5 | 6 | 5 | 16 | 21 | 28 |
+| Rerank | 5 | 7 | 1 | 13 | 22 | 28 |
+| After the citation | 6 | 10 | 9 | 25 | 31 | 31 |
+| After the situating line | 8 | 10 | 11 | 29 | 34 | 34 |
+
+The reranker leaves the top 50 as it found it, both passages there for 28 questions, the same 28 as the dense run. Inside 600 words it goes from 16 to 13. Definitions go from 5 of 15 to 1 of 15. It pulls up the passage the question sounds like and pushes the other one down. At 1,200 words the definitions come back to 7 of 15, so they were reordered, not dropped.
+
+The citation does what the pair results pointed at. References go from 6 of 14 to 10, and definitions from 5 of 15 to 9. The line from the parse then takes the 25 to 28: two more clauses, and one more definition. One sentence from the model takes it to 29, and that one is a definition. The references stay at 10.
+
+The plain set, 395 dev questions:
+
+| Ranking | hit@1 | in 600 words | in 1,200 words |
+| --- | --- | --- | --- |
+| Dense, Voyage | 84.3 | 99.2 | 99.8 |
+| Rerank | 90.1 | 99.0 | 99.0 |
+| After the citation | 84.3 | 99.5 | 99.8 |
+| After the situating line | 84.3 | 99.5 | 99.8 |
+
+The reranker is the best of the four at hit@1 and the only one under the 99.2% line. Within 600 words it finds 3 questions the dense run misses and loses 4. Within 1,200 words it falls from 99.8% to 99.0%, so some passages it had inside the longer cut are pushed out of the top 50's reach. I am not using it.
+
+The citation finds 2 plain questions the dense run misses and loses 1, which is the move from 99.2% to 99.5%. Hit@1 does not change. The situating line then matches the citation on every plain question, inside 600 words and at the first rank.
+
+Ten pair questions still have a passage outside the 600 words. For nine of them that passage is in the top 50 and sits too far down to fit. One, a paragraph of 8.404, is still outside the top 50.
+
+### The answers
+
+GLM, the same prompt and the same 600 words, read the last of those rankings. The answers cost $0.01 and the judge $0.10. Counts of the 39:
+
+| Ranking | Correct and supported | Correct | Partly | Wrong | Refused | Cites both passages |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dense, Voyage | 16 | 19 | 11 | 1 | 8 | 10 |
+| After the situating line | 24 | 27 | 8 | 0 | 4 | 16 |
+| `retrieve()`, the citation hop | 21 | 24 | 9 | 0 | 6 | 15 |
+
+Correct and supported by kind:
+
+| Ranking | `clause_pair` (10) | `reference` (14) | `definition` (15) |
+| --- | --- | --- | --- |
+| Dense, Voyage | 6 | 4 | 6 |
+| After the situating line | 8 | 7 | 9 |
+| `retrieve()`, the citation hop | 6 | 7 | 8 |
+
+And by what the model had in front of it:
+
+| Ranking | Both passages among the excerpts | Not both |
+| --- | --- | --- |
+| Dense, Voyage | 11 of 16 | 5 of 23 |
+| After the situating line | 23 of 29 | 1 of 10 |
+| `retrieve()`, the citation hop | 20 of 25 | 1 of 14 |
+
+The extra passages become answers. With both of them present GLM is right 23 times of 29 on the situating-line ranking, and 20 of 25 through `retrieve()`. One answer is still right with a passage missing. The hop is five of the eight answers gained. The lines are the other three, and they are not what a question gets.
+
+Kimi graded 20 of the answers again. The two judges give the same `correct` verdict for 16 of 20. On the earlier pair run it was 10 of 20.
+
+### Decisions
+
+The reranker stays a script I ran. It does not go into the retriever.
+
+The citation is the change that matches the gap. Both passages are in the top 50 for 28 questions and in the 600 words for 16, and following the section a chunk already names closes a lot of that without a model. The situating line is worth the four questions it adds. It does not move the plain set, and it does not re-embed the corpus. The header, tried on every chunk in "Dense and hybrid", was worth 0.5 to 1.8 points to Voyage. A line has to say something the header does not, and here it only has to be written for a chunk the search still misses.
+
+The citation hop is in `retrieve()`. A question asked through `answer_far.py` gets both passages for 25 of the 39, and GLM is correct and supported on 21. The situating lines stay out of the index. They were written for the chunks this dev set missed, and the three answers they add are not worth baking that choice into the collection. `--ranking` still reads a run file for the comparison above.
+
+### How far to trust this
+
+Thirty-nine questions, so one question is about three points. Thirteen questions, from 16 to 29, is not a one-question wobble. The split by kind is smaller. The four questions the line adds are a real gain on this set and a small one to hang a method on.
+
+The citation does not read the labels. It can only fetch a section a top chunk cites, or a term that chunk uses. A passage that points at the section I already found, and is not itself cited, stays missing. That is why some of the ten are still out.
+
+The situating line was written for the chunks this dev set still missed. Those chunks now carry the line for any question. A chunk the set did not miss has no line. I would not expect the step from 25 to 29 on a chunk I have not seen fail.
+
+The plain-set comparison is one question gained on net. That is well inside chance, which is why the bar there was "do not fall below 99.2%", not "beat the dense run".
+
+Nothing here was run on `test`. The prompt was not changed. GLM was the only model re-run, and only on the pair questions.

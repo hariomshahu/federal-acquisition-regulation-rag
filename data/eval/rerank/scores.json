@@ -1,0 +1,164 @@
+{
+ "split": "dev",
+ "questions": 395,
+ "settings": {
+  "ks": [
+   1,
+   3,
+   5,
+   10,
+   20
+  ],
+  "mrr_depth": 20,
+  "word_budgets": [
+   300,
+   600,
+   1200
+  ]
+ },
+ "note": "one labeled passage per question, so a miss is not always a wrong answer and the scores are a lower bound",
+ "runs": {
+  "rerank_cohere.paragraph.header_text": {
+   "strategy": "paragraph",
+   "file": "rerank_cohere.paragraph.header_text.dev.jsonl",
+   "results_per_question": {
+    "min": 50,
+    "max": 50
+   },
+   "mean_words_in_top": {
+    "5": 471,
+    "10": 923
+   },
+   "all": {
+    "questions": 395,
+    "hit@1": 0.9013,
+    "hit@3": 0.9848,
+    "hit@5": 0.9873,
+    "hit@10": 0.9949,
+    "hit@20": 0.9975,
+    "mrr@20": 0.9419,
+    "hit_in_300_words": 0.9696,
+    "hit_in_600_words": 0.9899,
+    "hit_in_1200_words": 0.9899,
+    "section_hit@1": 0.9089,
+    "section_hit@3": 0.9873,
+    "section_hit@5": 0.9924,
+    "section_hit@10": 0.9975,
+    "section_hit@20": 0.9975
+   },
+   "by_type": {
+    "fact": {
+     "questions": 200,
+     "hit@1": 0.95,
+     "hit@3": 0.995,
+     "hit@5": 0.995,
+     "hit@10": 1.0,
+     "hit@20": 1.0,
+     "mrr@20": 0.9723,
+     "hit_in_300_words": 0.99,
+     "hit_in_600_words": 0.995,
+     "hit_in_1200_words": 0.995,
+     "section_hit@1": 0.95,
+     "section_hit@3": 0.995,
+     "section_hit@5": 0.995,
+     "section_hit@10": 1.0,
+     "section_hit@20": 1.0
+    },
+    "definition": {
+     "questions": 64,
+     "hit@1": 0.9219,
+     "hit@3": 0.9844,
+     "hit@5": 0.9844,
+     "hit@10": 1.0,
+     "hit@20": 1.0,
+     "mrr@20": 0.9528,
+     "hit_in_300_words": 0.9688,
+     "hit_in_600_words": 0.9844,
+     "hit_in_1200_words": 0.9844,
+     "section_hit@1": 0.9219,
+     "section_hit@3": 0.9844,
+     "section_hit@5": 0.9844,
+     "section_hit@10": 1.0,
+     "section_hit@20": 1.0
+    },
+    "clause_selection": {
+     "questions": 38,
+     "hit@1": 0.6842,
+     "hit@3": 0.9737,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "hit@20": 1.0,
+     "mrr@20": 0.8268,
+     "hit_in_300_words": 0.9474,
+     "hit_in_600_words": 1.0,
+     "hit_in_1200_words": 1.0,
+     "section_hit@1": 0.6842,
+     "section_hit@3": 0.9737,
+     "section_hit@5": 1.0,
+     "section_hit@10": 1.0,
+     "section_hit@20": 1.0
+    },
+    "prescription": {
+     "questions": 38,
+     "hit@1": 0.8684,
+     "hit@3": 0.9737,
+     "hit@5": 0.9737,
+     "hit@10": 1.0,
+     "hit@20": 1.0,
+     "mrr@20": 0.9204,
+     "hit_in_300_words": 0.9474,
+     "hit_in_600_words": 1.0,
+     "hit_in_1200_words": 1.0,
+     "section_hit@1": 0.8684,
+     "section_hit@3": 0.9737,
+     "section_hit@5": 1.0,
+     "section_hit@10": 1.0,
+     "section_hit@20": 1.0
+    },
+    "exception": {
+     "questions": 31,
+     "hit@1": 0.871,
+     "hit@3": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "hit@20": 1.0,
+     "mrr@20": 0.9247,
+     "hit_in_300_words": 0.9355,
+     "hit_in_600_words": 1.0,
+     "hit_in_1200_words": 1.0,
+     "section_hit@1": 0.9032,
+     "section_hit@3": 1.0,
+     "section_hit@5": 1.0,
+     "section_hit@10": 1.0,
+     "section_hit@20": 1.0
+    },
+    "table": {
+     "questions": 24,
+     "hit@1": 0.875,
+     "hit@3": 0.9167,
+     "hit@5": 0.9167,
+     "hit@10": 0.9167,
+     "hit@20": 0.9583,
+     "mrr@20": 0.8983,
+     "hit_in_300_words": 0.9167,
+     "hit_in_600_words": 0.9167,
+     "hit_in_1200_words": 0.9167,
+     "section_hit@1": 0.9583,
+     "section_hit@3": 0.9583,
+     "section_hit@5": 0.9583,
+     "section_hit@10": 0.9583,
+     "section_hit@20": 0.9583
+    }
+   }
+  }
+ },
+ "comparisons": [],
+ "runs_of_other_split": [],
+ "scorer_checks": {
+  "paragraph": {
+   "perfect_run_hit@1": 1.0,
+   "perfect_run_hit_in_budget": 1.0,
+   "random_run_hit@20": 0.0
+  }
+ }
+}

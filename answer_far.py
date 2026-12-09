@@ -12,14 +12,21 @@ Answer questions about the FAR from retrieved chunks, with citations.
     uv run answer_far.py --gold data/gold/hard.jsonl --output data/answers/hard
     uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_1200 \
                          --model glm --words 1200
+    uv run answer_far.py --gold data/gold/pairs.jsonl --output data/answers/pairs_context \
+                         --model glm --ranking data/runs/context_pairs/context.paragraph.header_text.dev.jsonl
     uv run answer_far.py --model deepseek       one model
     uv run answer_far.py --ask "When must 52.215-19 be inserted?"
 
-A question goes to retrieve() of search_qdrant.py. The chunks it brings back
+A question goes to retrieve() of search_qdrant.py, which follows the citation
+after the dense search. The chunks it brings back
 are taken in their order until 600 words are used up, numbered [1], [2], ...
 and given to a model with the question. The model has to answer from them
 alone, put the number of the excerpt after every statement, and say so in one
 fixed sentence if the excerpts do not hold the answer.
+
+--ranking reads a run file instead of retrieve(). The same 600-word cut is
+taken from that order, and the chunk text comes from the chunk file. Qdrant
+is not asked. That is how a ranking that is not in the index yet gets answered.
 
 Every model gets the same excerpts for a question, so the answers differ only
 by the model. The models are open-weights ones, called through the Vercel AI
@@ -218,6 +225,34 @@ class Chat:
             return e.code, e.headers, payload if isinstance(payload, dict) else {}
 
 
+def contexts_from_ranking(path, questions, words):
+    """The same cut as context(), taken from a run file instead of retrieve().
+
+    Qdrant is not asked. The chunk text comes from the chunk file the ids name.
+    """
+    ranked = {line["id"]: [r["chunk_id"] for r in line["results"]] for line in read_jsonl(path)}
+    missing = [q["id"] for q in questions if q["id"] not in ranked]
+    if missing:
+        raise Stop(f"{path.name} has no ranking for {missing[0]}"
+                   + (f" and {len(missing) - 1} more" if len(missing) > 1 else ""))
+    strategy = ranked[questions[0]["id"]][0].split(":", 1)[0]
+    chunk_path = Path("data/chunks") / f"{strategy}.jsonl"
+    if not chunk_path.is_file():
+        raise Stop(f"no chunk file {chunk_path}")
+    chunks = {c["chunk_id"]: c for c in read_jsonl(chunk_path)}
+    contexts = {}
+    for question in questions:
+        picked, used = [], 0
+        for chunk_id in ranked[question["id"]]:
+            chunk = chunks[chunk_id]
+            used += chunk["word_count"]
+            if used > words and picked:
+                break
+            picked.append(chunk)
+        contexts[question["id"]] = picked
+    return contexts
+
+
 def context(client, name, question, vector, words=WORDS):
     """The chunks a model gets to read for a question, best first.
 
@@ -411,6 +446,8 @@ def parse_args():
                     help="where search_dense.py keeps the vectors")
     ap.add_argument("--runs", type=Path, default=Path("data/runs"),
                     help="only named in the message when question vectors are missing")
+    ap.add_argument("--ranking", type=Path,
+                    help="a run file to read instead of retrieve(). Same 600-word cut")
     ap.add_argument("--strategy", choices=STRATEGIES, default="paragraph")
     ap.add_argument("--embedder", choices=tuple(EMBEDDERS), default="voyage4l",
                     help="the embedding model of the collection")
@@ -429,7 +466,12 @@ def parse_args():
 
 def main():
     args = parse_args()
-    for path in (args.gold, args.embeddings / args.embedder):
+    needed = [args.gold]
+    if args.ranking:
+        needed.append(args.ranking)
+    else:
+        needed.append(args.embeddings / args.embedder)
+    for path in needed:
         if not path.exists():
             print(f"error: not found: {path}", file=sys.stderr)
             return 2
@@ -437,15 +479,18 @@ def main():
     names = [args.model] if args.model else list(MODELS)
 
     try:
-        client, url = connect()
-        if not client.collection_exists(name):
-            raise Stop(f"no collection {name} at {url}. Run: uv run index_qdrant.py "
-                       f"--strategy {args.strategy} --model {args.embedder}")
-        store = Store(args.embeddings / args.embedder, EMBEDDERS[args.embedder])
         chat = Chat(read_key(), args.cache)
-        if args.ask:
-            ask(chat, MODELS[args.model or ASK_MODEL], client, name, store, args.ask)
-            return 0
+        if args.ranking and args.ask:
+            raise Stop("--ask reads retrieve(). A ranking file has no answer for a new question.")
+        if not args.ranking:
+            client, url = connect()
+            if not client.collection_exists(name):
+                raise Stop(f"no collection {name} at {url}. Run: uv run index_qdrant.py "
+                           f"--strategy {args.strategy} --model {args.embedder}")
+            store = Store(args.embeddings / args.embedder, EMBEDDERS[args.embedder])
+            if args.ask:
+                ask(chat, MODELS[args.model or ASK_MODEL], client, name, store, args.ask)
+                return 0
 
         questions = [q for q in read_jsonl(args.gold) if q["split"] == args.split]
         if args.limit:
@@ -455,9 +500,14 @@ def main():
         if args.split == "test":
             print("warning: these are the test questions. Use them for final numbers only, "
                   "all tuning belongs on dev.", file=sys.stderr)
-        vectors = question_vectors(store, questions, args.gold, args.runs)
-        contexts = {q["id"]: context(client, name, q["question"], vector, args.words)
-                    for q, vector in zip(questions, vectors)}
+        if args.ranking:
+            contexts = contexts_from_ranking(args.ranking, questions, args.words)
+            where = args.ranking.name
+        else:
+            vectors = question_vectors(store, questions, args.gold, args.runs)
+            contexts = {q["id"]: context(client, name, q["question"], vector, args.words)
+                        for q, vector in zip(questions, vectors)}
+            where = f"{name} at {url}"
         if args.probe:
             return probe(chat, questions[0]["question"], contexts[questions[0]["id"]])
     except (Stop, Unreachable) as problem:
@@ -465,7 +515,7 @@ def main():
         return 2
 
     sizes = [len(chunks) for chunks in contexts.values()]
-    print(f"{len(questions)} {args.split} questions of {args.gold}, {name} at {url}, "
+    print(f"{len(questions)} {args.split} questions of {args.gold}, {where}, "
           f"{statistics.mean(sizes):.1f} excerpts and "
           f"{statistics.mean(sum(c['word_count'] for c in chunks) for chunks in contexts.values()):.0f}"
           f" words per question")
