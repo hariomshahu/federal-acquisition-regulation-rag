@@ -1746,7 +1746,7 @@ The prompt was not changed. The measurements in this section are dev. The test n
 
 Within 600 words the passage is there for 70 of 71. That is the same 70 as dense Voyage, and the same 70 as the ranking `retrieve()` served before the hop. Hit@1 stays at 62 of 71. No question moves into the 600 words, and none moves out. The 25 that name a section stay at 24 first and all 25 within 600 words. The hop stays on those questions.
 
-Then I scored `test` once. 100 plain questions and 18 hard ones, retrieval and GLM. Same prompt, 600 words, no run file. The test questions of `pairs.jsonl` and `traps.jsonl` are still unread.
+Then I scored `test` once. 100 plain questions, 18 hard ones, and the 15 pair questions, retrieval and GLM. Same prompt, 600 words, no run file. The test questions of `traps.jsonl` are still unread.
 
 ### Steps
 
@@ -1767,11 +1767,18 @@ uv run answer_far.py --split test --model glm --gold data/gold/hard.jsonl --outp
 uv run score_answers.py --split test --answers data/answers/test --output data/eval/test_gold --second 0
 uv run score_answers.py --split test --gold data/gold/hard.jsonl --answers data/answers/test_hard \
                         --output data/eval/test_hard --second 0 --review 10
+
+uv run search_dense.py --split test --model voyage4l --strategy paragraph \
+                       --gold data/gold/pairs.jsonl --output data/runs/test_dense_pairs
+uv run answer_far.py --split test --model glm --gold data/gold/pairs.jsonl \
+                     --output data/answers/pairs_test
+uv run score_answers.py --split test --gold data/gold/pairs.jsonl --answers data/answers/pairs_test \
+                        --output data/eval/pairs_test --second 0 --review 10
 ```
 
-The two `search_dense.py` lines are there for the question vectors. Three API calls, and the store's reported cost stayed at $0.57. The rankings `score_runs.py` reads are `retrieve()`, written to `data/runs/hard_retrieve/`, `data/runs/test_gold/` and `data/runs/test_hard/`. `answer_far.py` calls the same function.
+The `search_dense.py` lines are there for the question vectors. Four API calls, and the store's reported cost stayed at $0.57. The rankings `score_runs.py` reads are `retrieve()`, written to `data/runs/hard_retrieve/`, `data/runs/test_gold/` and `data/runs/test_hard/`. The pair rankings are in `data/runs/test_pairs/`. `answer_far.py` calls the same function.
 
-Kimi did not grade these. Parasail, which serves it, returned 429, three times. The answer scores are Qwen's. `--second 0` is that.
+Kimi did not grade these. Parasail, which serves it, returned 429. The answer scores are Qwen's. `--second 0` is that.
 
 ### Retrieval
 
@@ -1810,5 +1817,24 @@ Correct and supported on the plain test questions, of the count of that type: fa
 On the hard test questions the one answer that is only partly right is a keyword question about a clause. The other 17 are correct and supported, and every labeled passage was in the excerpts.
 
 The 118 answers cost $0.025. The gateway charged $0.21 per 1,000, against a list price of $0.11. The judge cost $0.20, of which $0.17 was the 100 plain answers.
+
+### The pair questions
+
+On the 39 dev pairs, `retrieve()` brings both passages for 25, and GLM is correct and supported on 21. The 15 test pairs, five of each kind:
+
+| Ranking | `clause_pair` (5) | `reference` (5) | `definition` (5) | In 600 words | In 1,200 words | In the top 50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dense, Voyage | 1 | 3 | 3 | 7 | 11 | 13 |
+| `retrieve()` | 2 | 3 | 5 | 10 | 12 | 14 |
+
+GLM through `retrieve()`, of the 15:
+
+| | Correct and supported | Correct | Partly | Wrong | Refused | Cites both passages |
+| --- | --- | --- | --- | --- | --- | --- |
+| `retrieve()` | 10 | 10 | 3 | 0 | 2 | 9 |
+
+Correct and supported by kind is 3, 3 and 4. With both passages among the excerpts it is 9 of 10. With one missing it is 1 of 5, and the other four are two partial answers and two refusals. The definitions are the cell that moves: both passages are there for 5 of 5, where the dense run had 3 of 5. The references stay at 3 of 5.
+
+The 15 answers cost $0.003 and the judge $0.04. Kimi did not grade them either.
 
 I am leaving the retriever, the prompt, and GLM where they are.
