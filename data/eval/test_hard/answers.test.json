@@ -1,0 +1,202 @@
+{
+ "split": "test",
+ "gold": "data/gold/hard.jsonl",
+ "questions": 18,
+ "questions_in_split": 18,
+ "chunks": "paragraph",
+ "judge": {
+  "model": "alibaba/qwen4-max",
+  "provider": "alibaba",
+  "effort": "low",
+  "used": {
+   "answers": 18,
+   "no_verdict": 0,
+   "cost": 0.0366,
+   "cost_this_run": 0.0366,
+   "tokens_in": 20861,
+   "tokens_out": 2644,
+   "tokens_thinking": 1541
+  }
+ },
+ "models": {
+  "glm": {
+   "model": "zai/glm-5.3-flash",
+   "provider": "particle",
+   "effort": "low",
+   "all": {
+    "questions": 18,
+    "answered": 1.0,
+    "refused": 0.0,
+    "empty": 0.0,
+    "passage_in_context": 1.0,
+    "refused_with_passage": 0.0,
+    "cites_passage": 1.0,
+    "unknown_citation": 0.0,
+    "no_citation": 0.0,
+    "correct": 0.9444,
+    "partly": 0.0556,
+    "wrong": 0.0,
+    "unsupported": 0.0,
+    "correct_and_supported": 0.9444,
+    "no_verdict": 0.0
+   },
+   "by_type": {
+    "fact": {
+     "questions": 10,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    },
+    "definition": {
+     "questions": 1,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    },
+    "clause_selection": {
+     "questions": 2,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.5,
+     "partly": 0.5,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.5,
+     "no_verdict": 0.0
+    },
+    "prescription": {
+     "questions": 3,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    },
+    "exception": {
+     "questions": 2,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    }
+   },
+   "by_style": {
+    "cited": {
+     "questions": 6,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    },
+    "keyword": {
+     "questions": 7,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 0.8571,
+     "partly": 0.1429,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 0.8571,
+     "no_verdict": 0.0
+    },
+    "summary": {
+     "questions": 5,
+     "answered": 1.0,
+     "refused": 0.0,
+     "empty": 0.0,
+     "passage_in_context": 1.0,
+     "refused_with_passage": 0.0,
+     "cites_passage": 1.0,
+     "unknown_citation": 0.0,
+     "no_citation": 0.0,
+     "correct": 1.0,
+     "partly": 0.0,
+     "wrong": 0.0,
+     "unsupported": 0.0,
+     "correct_and_supported": 1.0,
+     "no_verdict": 0.0
+    }
+   },
+   "tokens_per_answer": {
+    "in": 1291,
+    "out": 116,
+    "thinking": 3
+   },
+   "answer_words": 86,
+   "citations_per_answer": 2.5,
+   "dollars_per_1000": 0.2286,
+   "dollars_per_1000_at_list_price": 0.1258,
+   "seconds": {
+    "median": 1.02,
+    "p95": 3.48,
+    "slowest": 8.11
+   },
+   "providers": [
+    "particle"
+   ]
+  }
+ }
+}

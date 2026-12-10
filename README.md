@@ -1621,7 +1621,7 @@ Nothing here was run on `test`, and the `test` questions of both files are unrea
 
 ## Finding the second passage
 
-The last section leaves the retriever as the limit. One search brings both passages for 16 of the 39 pair questions, and GLM is right about three times in four once both are in front of it. I left the prompt alone and tried three changes to the ranking, in order. A change had to raise that 16, and the plain set had to stay at 99.2% within 600 words. GLM was asked again only after the ranking had moved. `test` is still unread.
+The last section leaves the retriever as the limit. One search brings both passages for 16 of the 39 pair questions, and GLM is right about three times in four once both are in front of it. I left the prompt alone and tried three changes to the ranking, in order. A change had to raise that 16, and the plain set had to stay at 99.2% within 600 words. GLM was asked again only after the ranking had moved. I held `test` closed while I did this.
 
 `retrieve()` is that dense search with the citation hop after it. The situating lines are not in it. What follows is the ranking, scored the same way as the table in the last section, then GLM on the ranking that held, then GLM again through `retrieve()` with no run file.
 
@@ -1738,4 +1738,77 @@ The situating line was written for the chunks this dev set still missed. Those c
 
 The plain-set comparison is one question gained on net. That is well inside chance, which is why the bar there was "do not fall below 99.2%", not "beat the dense run".
 
-Nothing here was run on `test`. The prompt was not changed. GLM was the only model re-run, and only on the pair questions.
+The prompt was not changed. The measurements in this section are dev. The test numbers are in the next section, and I did not change the retriever, the prompt, or the model after seeing them.
+
+## The held-out questions
+
+`retrieve()` is dense Voyage, then BM25 fused at weight 0.5 when the question names a section, then the citation hop. The 71 hard dev questions are the ones where that combination could go wrong. Twenty-five of them name a section. I scored them before opening `test`.
+
+Within 600 words the passage is there for 70 of 71. That is the same 70 as dense Voyage, and the same 70 as the ranking `retrieve()` served before the hop. Hit@1 stays at 62 of 71. No question moves into the 600 words, and none moves out. The 25 that name a section stay at 24 first and all 25 within 600 words. The hop stays on those questions.
+
+Then I scored `test` once. 100 plain questions and 18 hard ones, retrieval and GLM. Same prompt, 600 words, no run file. The test questions of `pairs.jsonl` and `traps.jsonl` are still unread.
+
+### Steps
+
+```bash
+uv run search_dense.py --split test --model voyage4l --strategy paragraph --output data/runs/test_dense
+uv run search_dense.py --split test --model voyage4l --strategy paragraph \
+                       --gold data/gold/hard.jsonl --output data/runs/test_dense_hard
+
+uv run score_runs.py --gold data/gold/hard.jsonl --runs data/runs/hard_retrieve \
+                     --output data/eval/hard_retrieve
+uv run score_runs.py --split test --gold data/gold/gold.jsonl --runs data/runs/test_gold \
+                     --output data/eval/test_gold
+uv run score_runs.py --split test --gold data/gold/hard.jsonl --runs data/runs/test_hard \
+                     --output data/eval/test_hard
+
+uv run answer_far.py --split test --model glm --output data/answers/test
+uv run answer_far.py --split test --model glm --gold data/gold/hard.jsonl --output data/answers/test_hard
+uv run score_answers.py --split test --answers data/answers/test --output data/eval/test_gold --second 0
+uv run score_answers.py --split test --gold data/gold/hard.jsonl --answers data/answers/test_hard \
+                        --output data/eval/test_hard --second 0 --review 10
+```
+
+The two `search_dense.py` lines are there for the question vectors. Three API calls, and the store's reported cost stayed at $0.57. The rankings `score_runs.py` reads are `retrieve()`, written to `data/runs/hard_retrieve/`, `data/runs/test_gold/` and `data/runs/test_hard/`. `answer_far.py` calls the same function.
+
+Kimi did not grade these. Parasail, which serves it, returned 429, three times. The answer scores are Qwen's. `--second 0` is that.
+
+### Retrieval
+
+| Set | Questions | hit@1 | In 600 words | In 1,200 words |
+| --- | --- | --- | --- | --- |
+| Hard, dev | 71 | 62 | 70 | 70 |
+| Plain, test | 100 | 87 | 98 | 100 |
+| Hard, test | 18 | 13 | 18 | 18 |
+
+On the plain test questions the dense run and `retrieve()` put the passage at the same first rank and inside the same 600 words. None of those 100 names a section. On the hard test questions dense Voyage has the passage within 600 words for 17 of 18, and `retrieve()` for all 18. Hit@1 is 13 of 18 either way.
+
+By style, the passage first, then within 600 words:
+
+| Set | `cited` | `keyword` | `summary` |
+| --- | --- | --- | --- |
+| Hard, dev (25, 25, 21) | 24 / 25 | 18 / 24 | 20 / 21 |
+| Hard, test (6, 7, 5) | 4 / 6 | 5 / 7 | 4 / 5 |
+
+The 24 of 25 on the dev `cited` questions is the fusion from "Dense and hybrid on the harder questions". The hop leaves it there. On the test set the six `cited` questions are all inside 600 words, and four of them are first.
+
+### The answers
+
+GLM. The dev rows are the earlier run, from before the hop was in `retrieve()`. The test rows are this retriever.
+
+| Set | Questions | Correct and supported | Correct | Partly | Wrong | Passage in the excerpts |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain, dev | 395 | 391 | 392 | 0 | 1 | 392 |
+| Plain, test | 100 | 96 | 98 | 0 | 2 | 98 |
+| Hard, dev | 71 | 67 | 69 | 1 | 1 | 70 |
+| Hard, test | 18 | 17 | 17 | 1 | 0 | 18 |
+
+The plain dev row also has 2 refusals. The test answers do not refuse.
+
+Correct and supported on the plain test questions, of the count of that type: fact 49 of 50, definition 16 of 16, clause 10 of 10, prescription 10 of 10, exception 7 of 8, table 4 of 6. Both wrong answers are tables. One of those two did not have its passage in the excerpts. The other did. One fact is graded correct and unsupported, with its passage there. One exception is graded correct with its passage missing, and the judge marks it unsupported.
+
+On the hard test questions the one answer that is only partly right is a keyword question about a clause. The other 17 are correct and supported, and every labeled passage was in the excerpts.
+
+The 118 answers cost $0.025. The gateway charged $0.21 per 1,000, against a list price of $0.11. The judge cost $0.20, of which $0.17 was the 100 plain answers.
+
+I am leaving the retriever, the prompt, and GLM where they are.
