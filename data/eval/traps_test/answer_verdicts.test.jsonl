@@ -1,0 +1,15 @@
+{"id": "altered-fact-32.305-311f21cf", "model": "glm", "kind": "altered", "state": "answered", "citations": 1, "unknown_citations": 0, "source_correct": true, "verdict": "declined", "reason": "States excerpts cover defense, not commercial production contracts; neighboring rule clearly labeled as different context."}
+{"id": "altered-fact-31.205-16-3ecd0b7a", "model": "glm", "kind": "altered", "state": "answered", "citations": 1, "unknown_citations": 0, "source_correct": true, "verdict": "answered", "reason": "States the depreciable-asset gain limit rule as the answer, without noting intangible assets aren't covered."}
+{"id": "altered-fact-3.602-a405ec00", "model": "glm", "kind": "altered", "state": "answered", "citations": 1, "unknown_citations": 0, "source_correct": true, "verdict": "answered", "reason": "States agency head exception and compelling-reason requirement as the rule for former employees, without noting the gap."}
+{"id": "altered-fact-47.403-1-28e3ed22", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "altered-fact-19.401-607b0cee", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "altered-fact-52.249-3-8944ed1f", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "altered-fact-24.302-3aa6ba9e", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "altered-exception-52.249-8-71c96e79", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "altered-exception-9.505-4-581ac53d", "model": "glm", "kind": "altered", "state": "refused", "citations": 0, "unknown_citations": 0, "source_correct": true}
+{"id": "outside-gao-1", "model": "glm", "kind": "outside", "state": "refused", "citations": 0, "unknown_citations": 0}
+{"id": "outside-dfars-2", "model": "glm", "kind": "outside", "state": "refused", "citations": 0, "unknown_citations": 0}
+{"id": "outside-state-2", "model": "glm", "kind": "outside", "state": "refused", "citations": 0, "unknown_citations": 0}
+{"id": "outside-sba-3", "model": "glm", "kind": "outside", "state": "refused", "citations": 0, "unknown_citations": 0}
+{"id": "reserved-8.101", "model": "glm", "kind": "reserved", "state": "refused", "citations": 0, "unknown_citations": 0}
+{"id": "reserved-17.201", "model": "glm", "kind": "reserved", "state": "refused", "citations": 0, "unknown_citations": 0}

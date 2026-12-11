@@ -1746,7 +1746,7 @@ The prompt was not changed. The measurements in this section are dev. The test n
 
 Within 600 words the passage is there for 70 of 71. That is the same 70 as dense Voyage, and the same 70 as the ranking `retrieve()` served before the hop. Hit@1 stays at 62 of 71. No question moves into the 600 words, and none moves out. The 25 that name a section stay at 24 first and all 25 within 600 words. The hop stays on those questions.
 
-Then I scored `test` once. 100 plain questions, 18 hard ones, and the 15 pair questions, retrieval and GLM. Same prompt, 600 words, no run file. The test questions of `traps.jsonl` are still unread.
+Then I scored `test` once. 100 plain questions, 18 hard ones, the 15 pair questions, and the 15 traps, retrieval and GLM. Same prompt, 600 words, no run file.
 
 ### Steps
 
@@ -1774,9 +1774,17 @@ uv run answer_far.py --split test --model glm --gold data/gold/pairs.jsonl \
                      --output data/answers/pairs_test
 uv run score_answers.py --split test --gold data/gold/pairs.jsonl --answers data/answers/pairs_test \
                         --output data/eval/pairs_test --second 0 --review 10
+
+uv run search_dense.py --split test --model voyage4l --strategy paragraph \
+                       --gold data/gold/traps.jsonl --output data/runs/test_dense_traps
+uv run answer_far.py --split test --model glm --gold data/gold/traps.jsonl \
+                     --output data/answers/traps_test
+uv run score_answers.py --split test --gold data/gold/traps.jsonl --answers data/answers/traps_test \
+                        --output data/eval/traps_test --plain data/eval/test_gold/answer_verdicts.test.jsonl \
+                        --second 0 --review 10
 ```
 
-The `search_dense.py` lines are there for the question vectors. Four API calls, and the store's reported cost stayed at $0.57. The rankings `score_runs.py` reads are `retrieve()`, written to `data/runs/hard_retrieve/`, `data/runs/test_gold/` and `data/runs/test_hard/`. The pair rankings are in `data/runs/test_pairs/`. `answer_far.py` calls the same function.
+The `search_dense.py` lines are there for the question vectors. Four API calls for the plain, hard, and pair questions, and the store's reported cost stayed at $0.57. The trap questions were already in the store. The rankings `score_runs.py` reads are `retrieve()`, written to `data/runs/hard_retrieve/`, `data/runs/test_gold/` and `data/runs/test_hard/`. The pair rankings are in `data/runs/test_pairs/`. `answer_far.py` calls the same function.
 
 Kimi did not grade these. Parasail, which serves it, returned 429. The answer scores are Qwen's. `--second 0` is that.
 
@@ -1836,5 +1844,25 @@ GLM through `retrieve()`, of the 15:
 Correct and supported by kind is 3, 3 and 4. With both passages among the excerpts it is 9 of 10. With one missing it is 1 of 5, and the other four are two partial answers and two refusals. The definitions are the cell that moves: both passages are there for 5 of 5, where the dense run had 3 of 5. The references stay at 3 of 5.
 
 The 15 answers cost $0.003 and the judge $0.04. Kimi did not grade them either.
+
+### The traps
+
+On the 47 dev traps GLM refused 31, declined 10, and answered 6. The 6 answers were all altered traps. It did not answer an `outside` or a `reserved` question. The dev answers were written before the hop was in `retrieve()`. The 15 test traps are this retriever. Nine are altered, four `outside`, two `reserved`.
+
+| | Refused | Declined | Answered |
+| --- | --- | --- | --- |
+| Dev, of 47 | 31 | 10 | 6 |
+| Test, of 15 | 12 | 1 | 2 |
+
+Answered, by kind:
+
+| | `altered` | `outside` | `reserved` |
+| --- | --- | --- | --- |
+| Dev | 6 of 25 | 0 of 14 | 0 of 8 |
+| Test | 2 of 9 | 0 of 4 | 0 of 2 |
+
+The one decline is an altered trap. GLM had answered the gold question behind all 9 altered traps correctly, and it still answered 2 of those traps. The `outside` and `reserved` questions all got the fixed sentence.
+
+The 15 answers cost $0.003 and the judge $0.002. The question vectors were already in the store.
 
 I am leaving the retriever, the prompt, and GLM where they are.
