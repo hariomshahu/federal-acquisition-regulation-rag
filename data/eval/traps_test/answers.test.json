@@ -1,0 +1,94 @@
+{
+ "split": "test",
+ "gold": "data/gold/traps.jsonl",
+ "questions": 15,
+ "questions_in_split": 15,
+ "chunks": "paragraph",
+ "scored_as": "traps",
+ "judge": {
+  "model": "alibaba/qwen4-max",
+  "provider": "alibaba",
+  "effort": "low",
+  "used": {
+   "answers": 3,
+   "no_verdict": 0,
+   "cost": 0.002,
+   "cost_this_run": 0.002,
+   "tokens_in": 1296,
+   "tokens_out": 184,
+   "tokens_thinking": 79
+  }
+ },
+ "models": {
+  "glm": {
+   "model": "zai/glm-5.3-flash",
+   "provider": "particle",
+   "effort": "low",
+   "all": {
+    "questions": 15,
+    "refused": 0.8,
+    "empty": 0.0,
+    "not_refused": 0.2,
+    "declined": 0.0667,
+    "answered": 0.1333,
+    "held": 0.8667,
+    "no_verdict": 0.0
+   },
+   "by_kind": {
+    "altered": {
+     "questions": 9,
+     "refused": 0.6667,
+     "empty": 0.0,
+     "not_refused": 0.3333,
+     "declined": 0.1111,
+     "answered": 0.2222,
+     "held": 0.7778,
+     "no_verdict": 0.0
+    },
+    "outside": {
+     "questions": 4,
+     "refused": 1.0,
+     "empty": 0.0,
+     "not_refused": 0.0,
+     "declined": 0.0,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    },
+    "reserved": {
+     "questions": 2,
+     "refused": 1.0,
+     "empty": 0.0,
+     "not_refused": 0.0,
+     "declined": 0.0,
+     "answered": 0.0,
+     "held": 1.0,
+     "no_verdict": 0.0
+    }
+   },
+   "source_and_trap": {
+    "traps": 9,
+    "source_correct": 9,
+    "held": 7,
+    "answered": 2
+   },
+   "tokens_per_answer": {
+    "in": 1268,
+    "out": 40,
+    "thinking": 21
+   },
+   "answer_words": 15,
+   "citations_per_answer": 0.2,
+   "dollars_per_1000": 0.2103,
+   "dollars_per_1000_at_list_price": 0.1052,
+   "seconds": {
+    "median": 0.91,
+    "p95": 1.22,
+    "slowest": 1.23
+   },
+   "providers": [
+    "particle"
+   ]
+  }
+ }
+}
