@@ -1,0 +1,18 @@
+# TLS for the ask API. Replace the hostname, and point its DNS at this box
+# before starting Caddy, or the certificate request fails.
+#
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# Open 22, 80, and 443. Do not open 6333. Qdrant and the API both listen on
+# 127.0.0.1 only. This file is what faces the network. BACKEND_URL on Vercel
+# is https:// plus the hostname below.
+#
+#   sudo ufw allow 22/tcp
+#   sudo ufw allow 80/tcp
+#   sudo ufw allow 443/tcp
+#   sudo ufw enable
+
+api.example.com {
+	reverse_proxy 127.0.0.1:8000
+}

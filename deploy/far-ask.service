@@ -1,0 +1,70 @@
+# FAR ask API. Copy this to /etc/systemd/system/far-ask.service.
+#
+# One-time setup, as the user named below. The clone is public, so git needs
+# no credential. /opt/far is that user's home, so `uv` installed for them
+# lands on the PATH this unit sets. The checkout itself is /opt/far/app.
+#
+#   sudo useradd --system --create-home --home-dir /opt/far far
+#   sudo usermod -aG docker far
+#   sudo -u far git clone https://github.com/hariomshahu/federal-acquisition-regulation-rag.git /opt/far/app
+#   sudo -u far -H bash -lc 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+#
+# The checkout is /opt/far/app, not /opt/far, because /opt/far is the home
+# directory and already holds .local and .cache. Write /opt/far/app/.env
+# by hand. It is gitignored. Three lines, no export keyword:
+#
+#   AI_GATEWAY_API_KEY=...
+#   ASK_SECRET=...
+#   QDRANT_URL=http://127.0.0.1:6333
+#
+# These are gitignored too. Copy them from the machine that built the index,
+# then load Qdrant once. Later deploys do not copy them again and do not
+# reindex.
+#
+#   data/chunks/paragraph.jsonl
+#   data/parsed/sections.jsonl
+#   data/embeddings/voyage4l/
+#
+#   sudo -u far -H bash -lc 'cd /opt/far/app && docker compose up -d && uv run index_qdrant.py'
+#
+# Qdrant is the compose file, bound to 127.0.0.1:6333, with restart
+# unless-stopped. This unit does not start it and a deploy does not restart it.
+#
+#   sudo cp deploy/far-ask.service /etc/systemd/system/far-ask.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now far-ask
+#
+# The deploy user is this same user. Allow it to restart only this unit:
+#
+#   echo 'far ALL=(root) NOPASSWD: /bin/systemctl restart far-ask' | sudo tee /etc/sudoers.d/far-ask
+#
+# Vercel is a separate project, root directory web/. Its env is not this file:
+#
+#   BACKEND_URL=https://<the hostname in the Caddyfile>
+#   ASK_SECRET=<the same value as this box>
+#   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+#   CLERK_SECRET_KEY=
+
+[Unit]
+Description=FAR ask API
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=far
+Group=far
+WorkingDirectory=/opt/far/app
+Environment=HOME=/opt/far
+Environment=PATH=/opt/far/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=/opt/far/.local/bin/uv run serve.py
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=20
+TimeoutStartSec=180
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
