@@ -17,13 +17,16 @@ GET /health reports whether the Qdrant collection is there. It does not
 call the gateway.
 
 POST /ask takes {"messages": [{"role": "user"|"assistant", "content": "..."}]}.
-The last message has to be from the user. Retrieval and the 600-word cut
-use only that message. Earlier messages are sent along, capped, so a
-follow-up can refer to them. The excerpts of this turn are what the model
-may cite. Nothing about the thread is written down.
+The last message has to be from the user. A short call reads the thread
+first. A greeting, or a question that is not about the FAR, gets one fixed
+sentence and is not searched. A FAR question is searched as a standalone
+question, and the answer model sees only the earlier turns still on that
+subject. A first FAR question is searched as written. The excerpts of this
+turn are what the model may cite. Nothing about the thread is written down.
 """
 
 import hmac
+import json
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -45,8 +48,29 @@ PORT = 8000
 STRATEGY = "paragraph"
 EMBEDDER = "voyage4l"
 MAX_WORDS = 400          # a message longer than this is rejected
-PRIOR_MESSAGES = 6       # how many messages before the latest one are sent to the model
+THREAD_MESSAGES = 24     # the latest message and the turns before it. The router sees all of them.
+ROUTE_TOKENS = 1000      # ceiling for the routing reply. Thinking counts against it.
+GREETING = "Hello. I can help with a question about the FAR."
+OFF_TOPIC = "I am not made for this."
 CACHE = "data/answers/cache"
+# The router replies with this JSON and nothing else. use indexes earlier messages.
+ROUTE = """\
+You route one turn of a chat that only answers questions about the Federal Acquisition Regulation (FAR).
+
+You get the earlier messages, each with an index, and the latest user message.
+
+Reply with one JSON object and nothing else, in this shape:
+{"kind":"greet","use":[],"search":""}
+
+kind is one of:
+- "greet": a greeting or a short acknowledgement, and no question. Hello, hi, hey, thanks, ok.
+- "off": a request that is not about the FAR.
+- "far": a question about the FAR, including a follow-up that depends on an earlier FAR answer.
+
+use is a list of indexes of earlier messages that are still about the same subject as this turn. Use [] for greet and off. Leave out an earlier subject the user has left. The latest message is not in this list.
+
+search is, for a far turn, one standalone FAR question that can be read without the chat. Build it only from the messages in use and the latest message. Keep section, clause, and part numbers as they were written. If the latest message is already that question, copy it unchanged. For greet and off, search is an empty string.
+"""
 
 
 def read_secret():
@@ -68,10 +92,11 @@ def words_of(text):
 
 
 def thread_of(messages):
-    """The latest user message, and the few turns before it.
+    """The latest user message, and the earlier turns kept for this request.
 
     messages is a list of {role, content}. The last one has to be from the
     user, and the roles have to alternate. A message over MAX_WORDS is rejected.
+    Only the last THREAD_MESSAGES are kept.
     """
     if not isinstance(messages, list) or not messages:
         raise HTTPException(status_code=400, detail="messages must be a non-empty list")
@@ -93,10 +118,81 @@ def thread_of(messages):
     for earlier, later in zip(clean, clean[1:]):
         if earlier["role"] == later["role"]:
             raise HTTPException(status_code=400, detail="user and assistant messages must alternate")
-    prior = clean[-(PRIOR_MESSAGES + 1):-1]
+    window = clean[-THREAD_MESSAGES:]
+    prior = window[:-1]
     if prior and prior[0]["role"] == "assistant":
         prior = prior[1:]
-    return clean[-1]["content"], prior
+    return window[-1]["content"], prior
+
+
+def transcript(prior, question):
+    """The thread the router reads, with an index on each earlier message."""
+    if prior:
+        earlier = "\n".join(f"[{i}] {message['role']}: {message['content']}"
+                            for i, message in enumerate(prior))
+    else:
+        earlier = "(none)"
+    return f"Earlier messages:\n{earlier}\n\nLatest user message:\n{question}"
+
+
+def parse_route(text):
+    """The routing JSON, or None when the reply cannot be used.
+
+    kind is greet, off, or far. A far turn needs a non-empty search string.
+    """
+    if not isinstance(text, str) or "{" not in text:
+        return None
+    raw = text[text.find("{"): text.rfind("}") + 1]
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    kind, use, search = data.get("kind"), data.get("use"), data.get("search")
+    if kind not in ("greet", "off", "far"):
+        return None
+    if not isinstance(use, list) or not isinstance(search, str):
+        return None
+    if any(type(i) is not int for i in use):
+        return None
+    search = " ".join(search.split())
+    if kind == "far" and not search:
+        return None
+    return {"kind": kind, "use": use, "search": search}
+
+
+def route_turn(chat, model, question, prior):
+    """greet, off, or far, from the whole thread.
+
+    None means the reply could not be used. The caller then searches the
+    latest message and keeps every earlier turn.
+    """
+    messages = [{"role": "system", "content": ROUTE},
+                {"role": "user", "content": transcript(prior, question)}]
+    try:
+        reply = chat.ask(model, messages, ROUTE_TOKENS)
+        if not reply["text"]:
+            reply = chat.ask(model, messages, ROUTE_TOKENS)
+    except (Stop, Unreachable):
+        return None
+    parsed = parse_route(reply["text"])
+    if parsed is None:
+        return None
+    if parsed["kind"] != "far" or not prior:
+        if parsed["kind"] == "far":
+            parsed["search"] = question
+        parsed["use"] = []
+        return parsed
+    parsed["use"] = sorted(set(i for i in parsed["use"] if 0 <= i < len(prior)))
+    return parsed
+
+
+def closed(kind):
+    """A turn that is not a FAR question. Nothing is searched."""
+    if kind == "greet":
+        return {"answer": GREETING, "refused": False, "excerpts": [], "citations": []}
+    return {"answer": OFF_TOPIC, "refused": True, "excerpts": [], "citations": []}
 
 
 def messages_for(question, chunks, prior):
@@ -165,10 +261,17 @@ def ask(body: Ask, authorization: str | None = Header(default=None)):
     if not allowed(authorization, ready["secret"]):
         raise HTTPException(status_code=401, detail="unauthorized")
     question, prior = thread_of(body.messages)
+    routed = route_turn(ready["chat"], ready["model"], question, prior)
+    if routed is not None and routed["kind"] in ("greet", "off"):
+        return closed(routed["kind"])
+    if routed is not None and routed["kind"] == "far":
+        search, shown = routed["search"], [prior[i] for i in routed["use"]]
+    else:
+        search, shown = question, prior
     try:
-        vector = embed_question(ready["store"], question)
-        chunks = context(ready["client"], ready["name"], question, vector)
-        messages = messages_for(question, chunks, prior)
+        vector = embed_question(ready["store"], search)
+        chunks = context(ready["client"], ready["name"], search, vector)
+        messages = messages_for(question, chunks, shown)
         reply = ready["chat"].ask(ready["model"], messages, ANSWER_TOKENS)
         if not reply["text"]:
             reply = ready["chat"].ask(ready["model"], messages, ANSWER_TOKENS)
