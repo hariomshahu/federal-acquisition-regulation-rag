@@ -88,7 +88,7 @@ export function Chat({ account }: { account: ReactNode }) {
     setMessages(next);
     setDraft("");
     if (field.current) {
-      field.current.style.height = "0px";
+      field.current.style.removeProperty("height");
     }
     setError("");
     setPending(true);
