@@ -5,11 +5,12 @@
 #
 #   SSH_PRIVATE_KEY   the private key, including the BEGIN and END lines
 #   SSH_HOST          the box
-#   SSH_USER          far
+#   SSH_USER          root
 #
-# The matching public key goes in /opt/far/.ssh/authorized_keys. Generate the
-# key on your own machine and do not commit it. The server pulls over HTTPS
-# because the repo is public, so it has no GitHub credential.
+# The key is the root login already on the server. Generate it on your own
+# machine and do not commit it. The pull itself runs as far, because far owns
+# /opt/far/app. The server pulls over HTTPS because the repo is public, so it
+# has no GitHub credential.
 #
 # This restarts far-ask only. It does not restart Qdrant and it does not run
 # index_qdrant.py. Copying a changed unit file or Caddyfile into /etc is still
@@ -53,8 +54,7 @@ jobs:
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
           ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
           set -eu
-          cd /opt/far/app
-          git pull --ff-only origin main
+          sudo -u far git -C /opt/far/app pull --ff-only origin main
           sudo -n systemctl restart far-ask
           for _ in $(seq 1 24); do
             if curl -fsS http://127.0.0.1:8000/health; then
