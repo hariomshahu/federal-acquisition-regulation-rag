@@ -8,9 +8,10 @@ export default function Page() {
     <>
       <Show when="signed-out">
         <main className="gate">
-          <p className="mark">FAR</p>
+          <img className="gate-mark" src="/farcompass.svg" alt="" width={64} height={64} />
+          <p className="mark">FARCompass</p>
           <p className="gate-line">Sign in to ask a question about the regulation.</p>
-          <SignIn />
+          <SignIn routing="hash" fallbackRedirectUrl="/" />
         </main>
       </Show>
       <Show when="signed-in">

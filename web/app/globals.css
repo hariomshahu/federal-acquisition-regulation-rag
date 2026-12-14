@@ -35,8 +35,32 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
 .mark {
   margin: 0;
   font-family: var(--font-text), Literata, serif;
+  font-size: 1.35rem;
   font-weight: 560;
-  letter-spacing: 0.08em;
+  letter-spacing: -0.02em;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-text), Literata, serif;
+  font-size: 1.05rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+
+.brand img,
+.gate-mark,
+.empty-mark { display: block; }
+
+.gate-mark { width: 64px; height: 64px; }
+
+.empty-mark {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 14px;
 }
 
 .shell {
@@ -98,10 +122,16 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
 .empty { margin: auto; text-align: center; }
 
 .empty-title {
-  margin: 0 0 18px;
+  margin: 0 0 6px;
+  font-family: var(--font-text), Literata, serif;
   font-size: 1.75rem;
   font-weight: 560;
   letter-spacing: -0.02em;
+}
+
+.empty-line {
+  margin: 0 0 18px;
+  color: var(--muted);
 }
 
 .starters {

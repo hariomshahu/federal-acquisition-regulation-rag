@@ -14,7 +14,7 @@ const text = Literata({
 });
 
 export const metadata: Metadata = {
-  title: "FAR",
+  title: "FARCompass",
   description: "Ask a question about the Federal Acquisition Regulation. The answer cites the paragraph it comes from.",
 };
 

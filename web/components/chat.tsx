@@ -22,8 +22,11 @@ const CITE = /(\[\d+\])/g;
 
 const STARTERS = [
   "Tell me the basics of the FAR",
-  "When must 52.215-19 be inserted?",
   "What is the micro-purchase threshold?",
+  "What is the simplified acquisition threshold?",
+  "When must 52.215-19 be inserted?",
+  "What is the difference between sealed bidding and negotiation?",
+  "When does the Buy American statute apply?",
 ];
 
 function Answer({ text, turn, onCite }: { text: string; turn: number; onCite: (turn: number, n: string) => void }) {
@@ -124,7 +127,10 @@ export function Chat({ account }: { account: ReactNode }) {
   return (
     <div className="shell">
       <header className="bar">
-        <p className="mark">FAR</p>
+        <p className="brand">
+          <img src="/farcompass.svg" alt="" width={28} height={28} />
+          FARCompass
+        </p>
         <button
           type="button"
           className="new-chat"
@@ -142,7 +148,9 @@ export function Chat({ account }: { account: ReactNode }) {
       <div className="thread">
         {messages.length === 0 && !pending ? (
           <div className="empty">
-            <p className="empty-title">Ask about the FAR</p>
+            <img className="empty-mark" src="/farcompass.svg" alt="" width={72} height={72} />
+            <p className="empty-title">FARCompass</p>
+            <p className="empty-line">Navigate complex federal acquisition regulations with AI.</p>
             <div className="starters">
               {STARTERS.map((starter) => (
                 <button key={starter} type="button" className="starter" onClick={() => void send(starter)}>
