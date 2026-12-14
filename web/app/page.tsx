@@ -14,11 +14,7 @@ export default function Page() {
         </main>
       </Show>
       <Show when="signed-in">
-        <header className="bar">
-          <p className="mark">FAR</p>
-          <UserButton />
-        </header>
-        <Chat />
+        <Chat account={<UserButton />} />
       </Show>
     </>
   );

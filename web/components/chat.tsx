@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Excerpt = {
   n: number;
@@ -20,7 +20,13 @@ type Message = {
 
 const CITE = /(\[\d+\])/g;
 
-function Answer({ text, turn }: { text: string; turn: number }) {
+const STARTERS = [
+  "Tell me the basics of the FAR",
+  "When must 52.215-19 be inserted?",
+  "What is the micro-purchase threshold?",
+];
+
+function Answer({ text, turn, onCite }: { text: string; turn: number; onCite: (turn: number, n: string) => void }) {
   const parts = text.split(CITE);
   return (
     <p className="answer">
@@ -29,8 +35,16 @@ function Answer({ text, turn }: { text: string; turn: number }) {
         if (!match) return <span key={i}>{part}</span>;
         const n = match[1];
         return (
-          <a key={i} className="cite" href={`#t${turn}e${n}`}>
-            {part}
+          <a
+            key={i}
+            className="cite"
+            href={`#t${turn}e${n}`}
+            onClick={(event) => {
+              event.preventDefault();
+              onCite(turn, n);
+            }}
+          >
+            {n}
           </a>
         );
       })}
@@ -38,20 +52,41 @@ function Answer({ text, turn }: { text: string; turn: number }) {
   );
 }
 
-export function Chat() {
+export function Chat({ account }: { account: ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const sources = useRef<Record<number, HTMLDetailsElement | null>>({});
 
-  async function send() {
-    const content = draft.trim();
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages, pending, error]);
+
+  function resize(element: HTMLTextAreaElement) {
+    element.style.height = "0px";
+    element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
+  }
+
+  function showSource(turn: number, n: string) {
+    const panel = sources.current[turn];
+    if (panel) panel.open = true;
+    requestAnimationFrame(() => {
+      document.getElementById(`t${turn}e${n}`)?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async function send(text?: string) {
+    const content = (text ?? draft).trim();
     if (!content || pending) return;
     const next = [...messages, { role: "user" as const, content }];
     setMessages(next);
     setDraft("");
+    if (field.current) {
+      field.current.style.height = "0px";
+    }
     setError("");
     setPending(true);
     try {
@@ -76,7 +111,6 @@ export function Chat() {
           refused: payload.refused,
         },
       ]);
-      requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: "end" }));
     } catch {
       setError("The ask service could not be reached.");
     } finally {
@@ -85,12 +119,39 @@ export function Chat() {
     }
   }
 
+  const ready = draft.trim().length > 0 && !pending;
+
   return (
-    <div className="desk">
+    <div className="shell">
+      <header className="bar">
+        <p className="mark">FAR</p>
+        <button
+          type="button"
+          className="new-chat"
+          onClick={() => {
+            setMessages([]);
+            setError("");
+            field.current?.focus();
+          }}
+          disabled={messages.length === 0 || pending}
+        >
+          New chat
+        </button>
+        {account}
+      </header>
       <div className="thread">
-        {messages.length === 0 && !pending && (
-          <p className="empty">Ask a question about the Federal Acquisition Regulation.</p>
-        )}
+        {messages.length === 0 && !pending ? (
+          <div className="empty">
+            <p className="empty-title">Ask about the FAR</p>
+            <div className="starters">
+              {STARTERS.map((starter) => (
+                <button key={starter} type="button" className="starter" onClick={() => void send(starter)}>
+                  {starter}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {messages.map((message, index) =>
           message.role === "user" ? (
             <p key={index} className="question">
@@ -98,29 +159,39 @@ export function Chat() {
             </p>
           ) : (
             <article key={index} className="reply">
-              <Answer text={message.content} turn={index} />
-              {message.excerpts && message.excerpts.length > 0 && (
-                <ol className="excerpts">
-                  {message.excerpts.map((excerpt) => (
-                    <li key={excerpt.chunk_id} id={`t${index}e${excerpt.n}`}>
-                      <p className="path">
-                        <span className="num">{excerpt.n}</span>
-                        {excerpt.url ? (
-                          <a href={excerpt.url}>{excerpt.header}</a>
-                        ) : (
-                          excerpt.header
-                        )}
-                      </p>
-                      <p className="passage">{excerpt.text}</p>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <Answer text={message.content} turn={index} onCite={showSource} />
+              {message.excerpts && message.excerpts.length > 0 ? (
+                <details className="sources" ref={(node) => { sources.current[index] = node; }}>
+                  <summary>
+                    {message.excerpts.length === 1 ? "1 source" : `${message.excerpts.length} sources`}
+                  </summary>
+                  <ol className="excerpts">
+                    {message.excerpts.map((excerpt) => (
+                      <li key={excerpt.chunk_id} id={`t${index}e${excerpt.n}`}>
+                        <p className="path">
+                          <span className="num">{excerpt.n}</span>
+                          {excerpt.url ? <a href={excerpt.url}>{excerpt.header}</a> : excerpt.header}
+                        </p>
+                        <p className="passage">{excerpt.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
             </article>
           ),
         )}
-        {pending && <p className="waiting">Looking through the regulation.</p>}
-        {error && <p className="error">{error}</p>}
+        {pending ? (
+          <p className="waiting" aria-live="polite">
+            <span className="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            Looking through the regulation.
+          </p>
+        ) : null}
+        {error ? <p className="error">{error}</p> : null}
         <div ref={bottom} />
       </div>
       <form
@@ -130,29 +201,31 @@ export function Chat() {
           void send();
         }}
       >
-        <label className="ask-label" htmlFor="ask">
-          Question
-        </label>
-        <textarea
-          id="ask"
-          ref={field}
-          rows={2}
-          value={draft}
-          placeholder="What is the micro-purchase threshold?"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <div className="actions">
-          <button type="button" className="text" onClick={() => { setMessages([]); setError(""); }} disabled={messages.length === 0 || pending}>
-            New question
-          </button>
-          <button type="submit" disabled={pending || !draft.trim()}>
-            Ask
+        <div className="box">
+          <label className="ask-label" htmlFor="ask">
+            Message
+          </label>
+          <textarea
+            id="ask"
+            ref={field}
+            rows={1}
+            value={draft}
+            placeholder="Ask about the FAR"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              resize(event.target);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <button type="submit" className="send" disabled={!ready} aria-label="Send">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M9 14V4M9 4L4.5 8.5M9 4l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
       </form>
