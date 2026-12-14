@@ -1,4 +1,5 @@
 .env
+deploy/server-setup.md
 data/gold/cache/
 data/chunks/*.jsonl
 data/runs/

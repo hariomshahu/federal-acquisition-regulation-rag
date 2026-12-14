@@ -1,0 +1,67 @@
+# Deploy the API when main moves. A pull request does not run this, and a
+# fork does not receive these secrets.
+#
+# GitHub repository secrets, not in the repo:
+#
+#   SSH_PRIVATE_KEY   the private key, including the BEGIN and END lines
+#   SSH_HOST          the box
+#   SSH_USER          far
+#
+# The matching public key goes in /opt/far/.ssh/authorized_keys. Generate the
+# key on your own machine and do not commit it. The server pulls over HTTPS
+# because the repo is public, so it has no GitHub credential.
+#
+# This restarts far-ask only. It does not restart Qdrant and it does not run
+# index_qdrant.py. Copying a changed unit file or Caddyfile into /etc is still
+# done by hand. The chat page deploys from Vercel's GitHub connection, with
+# the project root set to web/. This workflow does not call Vercel.
+#
+# The box needs curl so the health check below can run.
+
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Contabo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and restart the API
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -eu
+          if [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ]; then
+            echo "Set SSH_PRIVATE_KEY, SSH_HOST, and SSH_USER on the repository." >&2
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
+          set -eu
+          cd /opt/far/app
+          git pull --ff-only origin main
+          sudo -n systemctl restart far-ask
+          for _ in $(seq 1 24); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "far-ask did not become healthy" >&2
+          exit 1
+          REMOTE
