@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HowItWorks } from "@/components/how";
 
 type Excerpt = {
   n: number;
@@ -208,6 +209,7 @@ export function Chat({ account }: { account: ReactNode }) {
             <img className="empty-mark" src="/farcompass.svg" alt="" width={72} height={72} />
             <p className="empty-title">FARCompass</p>
             <p className="empty-line">Navigate complex federal acquisition regulations with AI.</p>
+            <HowItWorks />
             <div className="starters">
               {STARTERS.map((starter) => (
                 <button key={starter} type="button" className="starter" onClick={() => void send(starter)}>
