@@ -102,6 +102,8 @@ export function Chat({ account }: { account: ReactNode }) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
+        setMessages(messages);
+        setDraft(content);
         setError(typeof payload.detail === "string" ? payload.detail : payload.error || "The question did not go through.");
         return;
       }
@@ -115,6 +117,8 @@ export function Chat({ account }: { account: ReactNode }) {
         },
       ]);
     } catch {
+      setMessages(messages);
+      setDraft(content);
       setError("The ask service could not be reached.");
     } finally {
       setPending(false);
