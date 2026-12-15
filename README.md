@@ -2,7 +2,9 @@
 
 Retrieval and cited answers over the Federal Acquisition Regulation (FAC 2026-01). A question comes back as a short answer, and every statement cites the paragraph it came from.
 
-The full record of what was tried, what was dropped, and every table is in [EXPERIMENT.md](EXPERIMENT.md). The chat is served as [FARCompass](https://farcompass.org).
+Ask a question at deployed RAG system at [FARCompass](https://farcompass.org).
+
+The full record of what was tried, what was dropped, and every table is in [EXPERIMENT.md](EXPERIMENT.md).
 
 ## Numbers
 
