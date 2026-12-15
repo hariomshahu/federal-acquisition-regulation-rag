@@ -12,7 +12,7 @@ export default function Page() {
           <img className="gate-mark" src="/farcompass.svg" alt="" width={64} height={64} />
           <p className="mark">FARCompass</p>
           <p className="gate-line">
-            Answers questions about the Federal Acquisition Regulation in a few sentences. Each statement cites the paragraph it comes from.
+          Answers questions about the Federal Acquisition Regulation with citations.
           </p>
           <HowItWorks />
           <SignIn routing="hash" fallbackRedirectUrl="/" />
