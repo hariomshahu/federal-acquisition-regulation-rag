@@ -2,9 +2,32 @@
 
 Retrieval and cited answers over the Federal Acquisition Regulation (FAC 2026-01). A question comes back as a short answer, and every statement cites the paragraph it came from.
 
-The full record of what was tried, what was dropped, and every table is in [EXPERIMENT.md](EXPERIMENT.md).
+The full record of what was tried, what was dropped, and every table is in [EXPERIMENT.md](EXPERIMENT.md). The chat is served as [FARCompass](https://farcompass.org).
 
-## Architecture
+## Numbers
+
+The index is 3,496 sections, 31,420 blocks, and 13,580 paragraph chunks. A question is answered from the first 600 words of the ranking. Dev chose the retriever. Test was scored once.
+
+This is `retrieve()` as a question gets it today.
+
+| Set | Questions | Passage in the 600 words | Answer |
+| --- | --- | --- | --- |
+| Plain | 100 | 98 | 96 correct and supported |
+| Harder wording | 18 | 18 | 17 correct and supported |
+| Needs two passages | 15 | 10 with both | 10 correct and supported |
+| Should be refused | 15 |  | 12 refused, 1 declined, 2 answered |
+
+On the two-passage test questions, dense search alone had both passages for 7 of 15. The hop takes that to 10. The two answers that should have been refusals are both near-miss rewrites of a real question. No question from outside the FAR, and no question about a reserved section, was answered.
+
+`hit@k` and `MRR@20` were scored too. With one labeled passage per question, `hit@k` is `recall@k`. On the 395 plain dev questions, `retrieve()` scores:
+
+| hit@1 | hit@5 | hit@10 | hit@20 | MRR@20 | In 600 words |
+| --- | --- | --- | --- | --- | --- |
+| 84.3% | 99.0% | 99.8% | 100% | 91.2% | 99.5% |
+
+`hit@10` at 99.8% would read as a solved search. The model never sees that list. It sees the first 600 words, and a hit at rank 8 can already be past that window, so the table above leads with the window. On those same 395 questions GLM is 99.0% correct and supported: the answer says what the passage says, and every statement is backed by the excerpt it cites. That is the faithfulness check. `nDCG` is not here, because the labels are not graded. BLEU and ROUGE are not here either. A near-copy can score well on them and still cite the wrong paragraph. The comparison tables are in [EXPERIMENT.md](EXPERIMENT.md).
+
+## RAG process
 
 A question is embedded, searched, and then expanded from what the top chunks already cite. The second lookup is the context of those chunks, not a sentence written onto them. A situating line in front of a missed chunk, the usual contextual-retrieval prefix, was measured and is not in this path.
 
@@ -32,6 +55,27 @@ flowchart TD
 ```
 
 The hop reads the first two chunks. It follows up to two section numbers they cite, and the longest defined term they use, then inserts those chunks after 250 words of the ranking already in hand. The passage at the top stays inside the 600 words GLM is allowed to see.
+
+## Serving
+
+The browser talks only to the Next.js page on Vercel. Clerk holds the session. The route checks that session and forwards the thread to the ask API, with a bearer secret and the Clerk user id. The secret, the gateway key, and the database stay off the browser.
+
+```mermaid
+flowchart LR
+  Browser --> Page[FARCompass on Vercel]
+  Page --> Clerk[Clerk session]
+  Clerk --> Route["Next route /api/ask"]
+  Route --> API[Ask API]
+  API --> QD[(Qdrant)]
+  API --> GLM[GLM on the gateway]
+  API --> PG[(Postgres)]
+```
+
+The API listens on the server at `127.0.0.1:8000`. The public name `api.farcompass.org` reaches it through the proxy. Qdrant and Postgres listen on that machine only.
+
+Before any search, one short call reads the thread. A greeting, or a question that is not about the FAR, gets one fixed sentence and is not searched. Asking to explain the previous answer searches that earlier question again and rewrites it in plain language. A FAR question, including "tell me more", goes through `retrieve()` and then GLM. The same retriever and the same answer prompt as the scored run.
+
+Each turn is written to Postgres: the account, the question, the answer, each model call, and the chunk ids that were shown. The passage text is not written there. Uncached router and answer tokens since midnight UTC are capped per account, 100,000 unless I set another number. A cached reply is stored and not counted. The page shows that sum and its share of the cap. Refreshing the page clears the thread. The database keeps the turns.
 
 ## Index
 
@@ -76,19 +120,6 @@ A reranker over the top 50, Cohere rerank v3.5. It cannot fetch a passage the se
 Giving the model 1,200 words instead of 600. Both passages then fit for 21 of the 39 pair questions instead of 16, and GLM goes from 16 correct and supported to 20. Definitions stay at 5 of 15. The second passage is still too far down the list, or not in the list. A longer window does not go and get it, and an answer costs more.
 
 A situating sentence in front of a chunk the search still missed, written from the parse or by a model that did not see the question, then re-embedded. On this dev set it took the pairs from 25 to 29 and the answers from 21 to 24, and the plain set did not move. I left it out of the index. Those sentences were written for the chunks these 39 questions missed. A chunk the set never missed has no sentence, so I would not expect the same four questions on a miss I have not already seen. A header on every chunk, which I did try, was worth about a point to Voyage. A line has to say something the header does not, and it has to exist before I know which question will miss.
-
-## Held-out results
-
-This is `retrieve()` as a question gets it today.
-
-| Set | Questions | Passage in the 600 words | Answer |
-| --- | --- | --- | --- |
-| Plain | 100 | 98 | 96 correct and supported |
-| Harder wording | 18 | 18 | 17 correct and supported |
-| Needs two passages | 15 | 10 with both | 10 correct and supported |
-| Should be refused | 15 |  | 12 refused, 1 declined, 2 answered |
-
-On the two-passage test questions, dense search alone had both passages for 7 of 15. The hop takes that to 10. The two answers that should have been refusals are both near-miss rewrites of a real question. No question from outside the FAR, and no question about a reserved section, was answered.
 
 ## Run
 
