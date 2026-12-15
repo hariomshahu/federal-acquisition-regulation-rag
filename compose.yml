@@ -1,5 +1,6 @@
-# Qdrant for local work: docker compose up -d
-# The port is on this machine only, and there is no key.
+# Local services: docker compose up -d
+# Both ports are on this machine only.
+# Postgres reads POSTGRES_PASSWORD from .env. That file is not committed.
 name: far-rag
 
 services:
@@ -11,5 +12,18 @@ services:
     volumes:
       - qdrant_storage:/qdrant/storage
 
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: far
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: far
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_storage:/var/lib/postgresql/data
+
 volumes:
   qdrant_storage:
+  postgres_storage:

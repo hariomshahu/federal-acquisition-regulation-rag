@@ -33,6 +33,7 @@ export async function POST(request: Request) {
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${secret}`,
+        "x-far-user": userId,
       },
       body: JSON.stringify({ messages }),
     });

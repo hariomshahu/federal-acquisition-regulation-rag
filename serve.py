@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bm25s>=0.3", "fastapi>=0.115", "numpy>=2.3", "qdrant-client>=1.17", "uvicorn>=0.32"]
+# dependencies = ["bm25s>=0.3", "fastapi>=0.115", "numpy>=2.3", "psycopg[binary]>=3.2", "qdrant-client>=1.17", "uvicorn>=0.32"]
 # ///
 """
 The ask API. One turn of a chat, from the same retriever answer_far.py uses.
@@ -24,16 +24,22 @@ that earlier question again and rewrites the answer in plain language. A new
 FAR question, including "tell me more", is searched as a standalone question,
 and the answer model sees only the earlier turns still on that subject. A
 first FAR question is searched as written. The excerpts of this turn are
-what the model may cite. Nothing about the thread is written down.
+what the model may cite. Each turn is written to Postgres: the account, the
+question, the answer, each model call, and the chunk ids that were shown.
+The passage text is not written there. A UTC day of uncached tokens over
+FAR_DAILY_TOKENS is refused before the model is called.
 """
 
 import hmac
 import json
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
+import psycopg
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
@@ -52,6 +58,9 @@ EMBEDDER = "voyage4l"
 MAX_WORDS = 400          # a message longer than this is rejected
 THREAD_MESSAGES = 24     # the latest message and the turns before it. The router sees all of them.
 ROUTE_TOKENS = 1000      # ceiling for the routing reply. Thinking counts against it.
+DAILY_TOKENS = 100_000    # uncached router and answer tokens, per account, per UTC day
+CAP_MESSAGE = "The day's token allowance is used. It resets at midnight UTC."
+USER_ID = re.compile(r"^[A-Za-z0-9_]{1,128}$")
 GREETING = "Hello. I can help with a question about the FAR."
 OFF_TOPIC = "I am not made for this."
 ASK_FIRST = "Ask me a question about the FAR first."
@@ -94,18 +103,42 @@ You explain, in plain language, a FAR answer the user already received. With it 
 """
 
 
-def read_secret():
-    """ASK_SECRET, from the environment or from .env. Never printed."""
-    key = os.environ.get("ASK_SECRET")
+def read_env(name):
+    """One value from the environment or from .env. Never printed."""
+    value = os.environ.get(name)
     env = Path(".env")
-    if not key and env.is_file():
+    if not value and env.is_file():
         for line in env.read_text(encoding="utf-8").splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == "ASK_SECRET":
-                key = value.strip().strip("\"'")
+            key, _, raw = line.partition("=")
+            if key.strip() == name:
+                value = raw.strip().strip("\"'")
+    return value or ""
+
+
+def read_secret():
+    """ASK_SECRET, from the environment or from .env."""
+    key = read_env("ASK_SECRET")
     if not key:
         sys.exit("ASK_SECRET is not set. Put it in the environment or in .env.")
     return key
+
+
+def read_limit():
+    """FAR_DAILY_TOKENS, or the default when it is unset."""
+    raw = read_env("FAR_DAILY_TOKENS")
+    if not raw:
+        return DAILY_TOKENS
+    if not raw.isdigit() or int(raw) < 1:
+        sys.exit("FAR_DAILY_TOKENS must be a positive integer.")
+    return int(raw)
+
+
+def read_database():
+    """DATABASE_URL, from the environment or from .env."""
+    url = read_env("DATABASE_URL")
+    if not url:
+        sys.exit("DATABASE_URL is not set. Put it in the environment or in .env.")
+    return url
 
 
 def words_of(text):
@@ -215,39 +248,55 @@ def question_to_repeat(prior, indexes):
     return (pick(chosen) if chosen else "") or pick(prior)
 
 
+def call_row(purpose, reply):
+    """One gateway chat call, in the shape the calls table stores."""
+    return {
+        "purpose": purpose,
+        "cached": bool(reply.get("cached")),
+        "tokens_in": int(reply.get("tokens_in") or 0),
+        "tokens_out": int(reply.get("tokens_out") or 0),
+        "tokens_thinking": int(reply.get("tokens_thinking") or 0),
+        "cost": float(reply.get("cost") or 0),
+        "seconds": float(reply.get("seconds") or 0),
+    }
+
+
 def route_turn(chat, model, question, prior):
-    """greet, off, explain, or far, from the whole thread.
+    """greet, off, explain, or far, from the whole thread, and the calls it took.
 
     None means the reply could not be used. The caller then searches the
     latest message and keeps every earlier turn. An explain turn with nothing
-    to explain has an empty search.
+    to explain has an empty search. Calls already made are returned either way.
     """
+    calls = []
     messages = [{"role": "system", "content": ROUTE},
                 {"role": "user", "content": transcript(prior, question)}]
     try:
         reply = chat.ask(model, messages, ROUTE_TOKENS)
+        calls.append(call_row("route", reply))
         if not reply["text"]:
             reply = chat.ask(model, messages, ROUTE_TOKENS)
+            calls.append(call_row("route", reply))
     except (Stop, Unreachable):
-        return None
+        return None, calls
     parsed = parse_route(reply["text"])
     if parsed is None:
-        return None
+        return None, calls
     if parsed["kind"] == "explain":
         parsed["use"] = kept_indexes(prior, parsed["use"]) if prior else []
         if not far_answer(prior):
             parsed["search"] = ""
             parsed["use"] = []
-            return parsed
+            return parsed, calls
         parsed["search"] = question_to_repeat(prior, parsed["use"]) or parsed["search"]
-        return parsed
+        return parsed, calls
     if parsed["kind"] != "far" or not prior:
         if parsed["kind"] == "far":
             parsed["search"] = question
         parsed["use"] = []
-        return parsed
+        return parsed, calls
     parsed["use"] = kept_indexes(prior, parsed["use"])
-    return parsed
+    return parsed, calls
 
 
 def closed(kind):
@@ -299,8 +348,151 @@ class Ask(BaseModel):
     messages: list
 
 
+SCHEMA = (
+    """
+    CREATE TABLE IF NOT EXISTS accounts (
+        user_id    text PRIMARY KEY,
+        first_seen timestamptz NOT NULL,
+        last_seen  timestamptz NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS turns (
+        id       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        user_id  text NOT NULL REFERENCES accounts,
+        at       timestamptz NOT NULL,
+        kind     text NOT NULL,
+        question text NOT NULL,
+        search   text,
+        answer   text,
+        refused  boolean NOT NULL,
+        status   text NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calls (
+        id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        turn_id         bigint NOT NULL REFERENCES turns,
+        purpose         text NOT NULL,
+        cached          boolean NOT NULL,
+        tokens_in       integer NOT NULL,
+        tokens_out      integer NOT NULL,
+        tokens_thinking integer NOT NULL,
+        cost            numeric NOT NULL,
+        seconds         numeric NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS shown (
+        turn_id         bigint NOT NULL REFERENCES turns,
+        n               integer NOT NULL,
+        chunk_id        text NOT NULL,
+        section_number  text NOT NULL,
+        header          text NOT NULL,
+        url             text NOT NULL,
+        cited           boolean NOT NULL,
+        PRIMARY KEY (turn_id, n)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS turns_user_at ON turns (user_id, at)",
+    "CREATE INDEX IF NOT EXISTS calls_turn ON calls (turn_id)",
+)
+
+
+def prepare_db(url):
+    """Create the four tables. Fails the process if Postgres cannot be reached."""
+    try:
+        with psycopg.connect(url) as conn:
+            for statement in SCHEMA:
+                conn.execute(statement)
+            conn.commit()
+    except psycopg.Error as problem:
+        sys.exit(f"cannot prepare the usage database: {problem}")
+
+
+def utc_midnight():
+    now = datetime.now(timezone.utc)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def lock_account(conn, user_id):
+    """Insert the account if it is new, then lock that row for this transaction."""
+    conn.execute(
+        """
+        INSERT INTO accounts (user_id, first_seen, last_seen)
+        VALUES (%s, now(), now())
+        ON CONFLICT (user_id) DO NOTHING
+        """,
+        (user_id,),
+    )
+    conn.execute("SELECT user_id FROM accounts WHERE user_id = %s FOR UPDATE", (user_id,))
+    conn.execute("UPDATE accounts SET last_seen = now() WHERE user_id = %s", (user_id,))
+
+
+def spent_today(conn, user_id):
+    """Uncached router and answer tokens since UTC midnight."""
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(c.tokens_in + c.tokens_out), 0)
+        FROM calls c
+        JOIN turns t ON t.id = c.turn_id
+        WHERE t.user_id = %s AND t.at >= %s AND NOT c.cached
+        """,
+        (user_id, utc_midnight()),
+    ).fetchone()
+    return int(row[0])
+
+
+def insert_turn(conn, user_id, kind, question, search, answer, refused_answer, status):
+    row = conn.execute(
+        """
+        INSERT INTO turns (user_id, at, kind, question, search, answer, refused, status)
+        VALUES (%s, now(), %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (user_id, kind, question, search, answer, refused_answer, status),
+    ).fetchone()
+    return row[0]
+
+
+def insert_calls(conn, turn_id, calls):
+    conn.executemany(
+        """
+        INSERT INTO calls
+            (turn_id, purpose, cached, tokens_in, tokens_out, tokens_thinking, cost, seconds)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        [(turn_id, call["purpose"], call["cached"], call["tokens_in"], call["tokens_out"],
+          call["tokens_thinking"], call["cost"], call["seconds"]) for call in calls],
+    )
+
+
+def insert_shown(conn, turn_id, chunks, citations):
+    cited_numbers = set(citations)
+    conn.executemany(
+        """
+        INSERT INTO shown (turn_id, n, chunk_id, section_number, header, url, cited)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """,
+        [(turn_id, n, str(chunk.get("chunk_id") or ""), str(chunk.get("section_number") or ""),
+          str(chunk.get("header") or ""), str(chunk.get("url") or ""), n in cited_numbers)
+         for n, chunk in enumerate(chunks, 1)],
+    )
+
+
+def account_of(header):
+    """The Clerk user id from X-Far-User. Missing or malformed is a 400."""
+    user_id = (header or "").strip()
+    if not USER_ID.fullmatch(user_id):
+        raise HTTPException(status_code=400, detail="The account is missing.")
+    return user_id
+
+
 def boot():
     secret = read_secret()
+    database = read_database()
+    limit = read_limit()
+    prepare_db(database)
     name = collection_name(STRATEGY, EMBEDDER)
     client, url = connect()
     if not client.collection_exists(name):
@@ -309,7 +501,8 @@ def boot():
     store = Store(Path("data/embeddings") / EMBEDDER, EMBEDDERS[EMBEDDER])
     prepare()
     chat = Chat(read_key(), Path(CACHE))
-    return {"secret": secret, "client": client, "name": name, "store": store,
+    return {"secret": secret, "database": database, "limit": limit,
+            "client": client, "name": name, "store": store,
             "chat": chat, "model": MODELS[ASK_MODEL]}
 
 
@@ -337,42 +530,92 @@ def health():
     return {"ok": True}
 
 
-@app.post("/ask")
-def ask(body: Ask, authorization: str | None = Header(default=None)):
-    ready = app.state.ready
-    if not allowed(authorization, ready["secret"]):
-        raise HTTPException(status_code=401, detail="unauthorized")
-    question, prior = thread_of(body.messages)
-    routed = route_turn(ready["chat"], ready["model"], question, prior)
+def answer_turn(ready, question, prior):
+    """The reply for one turn, plus what to write down.
+
+    A gateway failure on the answer call keeps the calls already made and
+    marks the turn as an error. A router failure still falls through to
+    searching the latest message.
+    """
+    calls = []
+    routed, route_calls = route_turn(ready["chat"], ready["model"], question, prior)
+    calls.extend(route_calls)
     if routed is not None and routed["kind"] in ("greet", "off"):
-        return closed(routed["kind"])
+        body = closed(routed["kind"])
+        return body, routed["kind"], "", body["answer"], body["refused"], [], calls, "ok", None
     if routed is not None and routed["kind"] == "explain" and not routed["search"]:
-        return ask_first()
+        body = ask_first()
+        return body, "explain", "", body["answer"], False, [], calls, "ok", None
     explaining = False
     if routed is not None and routed["kind"] == "far":
-        search, shown = routed["search"], [prior[i] for i in routed["use"]]
+        kind, search, earlier = routed["kind"], routed["search"], [prior[i] for i in routed["use"]]
     elif routed is not None and routed["kind"] == "explain":
-        search, shown = routed["search"], [prior[i] for i in routed["use"]]
+        kind, search, earlier = "explain", routed["search"], [prior[i] for i in routed["use"]]
         explaining = True
     else:
-        search, shown = question, prior
+        kind, search, earlier = "fallback", question, prior
     try:
         vector = embed_question(ready["store"], search)
         chunks = context(ready["client"], ready["name"], search, vector)
         if explaining:
-            previous = far_answer(shown) or far_answer(prior)
-            messages = explain_messages(question, chunks, shown, previous)
+            previous = far_answer(earlier) or far_answer(prior)
+            messages = explain_messages(question, chunks, earlier, previous)
         else:
-            messages = messages_for(question, chunks, shown)
+            messages = messages_for(question, chunks, earlier)
         reply = ready["chat"].ask(ready["model"], messages, ANSWER_TOKENS)
+        calls.append(call_row("answer", reply))
         if not reply["text"]:
             reply = ready["chat"].ask(ready["model"], messages, ANSWER_TOKENS)
+            calls.append(call_row("answer", reply))
     except (Stop, Unreachable) as problem:
-        raise HTTPException(status_code=502, detail=str(problem)) from problem
+        return None, kind, search, None, False, [], calls, "error", problem
     text = reply["text"] or ""
-    return {"answer": text, "refused": refused(text),
+    numbers = cited(text)
+    body = {"answer": text, "refused": refused(text),
             "excerpts": [excerpt(n, chunk) for n, chunk in enumerate(chunks, 1)],
-            "citations": cited(text)}
+            "citations": numbers}
+    return body, kind, search, text, body["refused"], chunks, calls, "ok", None
+
+
+@app.post("/ask")
+def ask(body: Ask, authorization: str | None = Header(default=None),
+        x_far_user: str | None = Header(default=None)):
+    ready = app.state.ready
+    if not allowed(authorization, ready["secret"]):
+        raise HTTPException(status_code=401, detail="unauthorized")
+    user_id = account_of(x_far_user)
+    question, prior = thread_of(body.messages)
+    blocked = False
+    failure = None
+    payload = None
+    try:
+        conn = psycopg.connect(ready["database"])
+    except psycopg.Error as problem:
+        raise HTTPException(status_code=503, detail="The usage record could not be reached.") from problem
+    try:
+        with conn.transaction():
+            lock_account(conn, user_id)
+            if spent_today(conn, user_id) >= ready["limit"]:
+                insert_turn(conn, user_id, "capped", question, "", None, False, "capped")
+                blocked = True
+            else:
+                (payload, kind, search, answer, refused_answer,
+                 chunks, calls, status, failure) = answer_turn(ready, question, prior)
+                turn_id = insert_turn(conn, user_id, kind, question, search, answer,
+                                      refused_answer, status)
+                if calls:
+                    insert_calls(conn, turn_id, calls)
+                if status == "ok" and chunks:
+                    insert_shown(conn, turn_id, chunks, payload["citations"])
+    except psycopg.Error as problem:
+        raise HTTPException(status_code=503, detail="The usage record could not be reached.") from problem
+    finally:
+        conn.close()
+    if blocked:
+        raise HTTPException(status_code=429, detail=CAP_MESSAGE)
+    if failure is not None:
+        raise HTTPException(status_code=502, detail=str(failure)) from failure
+    return payload
 
 
 def main():
