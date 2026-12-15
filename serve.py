@@ -456,28 +456,29 @@ def insert_turn(conn, user_id, kind, question, search, answer, refused_answer, s
 
 
 def insert_calls(conn, turn_id, calls):
-    conn.executemany(
-        """
-        INSERT INTO calls
-            (turn_id, purpose, cached, tokens_in, tokens_out, tokens_thinking, cost, seconds)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-        """,
-        [(turn_id, call["purpose"], call["cached"], call["tokens_in"], call["tokens_out"],
-          call["tokens_thinking"], call["cost"], call["seconds"]) for call in calls],
-    )
+    for call in calls:
+        conn.execute(
+            """
+            INSERT INTO calls
+                (turn_id, purpose, cached, tokens_in, tokens_out, tokens_thinking, cost, seconds)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (turn_id, call["purpose"], call["cached"], call["tokens_in"], call["tokens_out"],
+             call["tokens_thinking"], call["cost"], call["seconds"]),
+        )
 
 
 def insert_shown(conn, turn_id, chunks, citations):
     cited_numbers = set(citations)
-    conn.executemany(
-        """
-        INSERT INTO shown (turn_id, n, chunk_id, section_number, header, url, cited)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """,
-        [(turn_id, n, str(chunk.get("chunk_id") or ""), str(chunk.get("section_number") or ""),
-          str(chunk.get("header") or ""), str(chunk.get("url") or ""), n in cited_numbers)
-         for n, chunk in enumerate(chunks, 1)],
-    )
+    for n, chunk in enumerate(chunks, 1):
+        conn.execute(
+            """
+            INSERT INTO shown (turn_id, n, chunk_id, section_number, header, url, cited)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (turn_id, n, str(chunk.get("chunk_id") or ""), str(chunk.get("section_number") or ""),
+             str(chunk.get("header") or ""), str(chunk.get("url") or ""), n in cited_numbers),
+        )
 
 
 def account_of(header):
