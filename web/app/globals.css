@@ -79,8 +79,43 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
   border-bottom: 1px solid var(--line);
 }
 
+.usage,
+.usage-spacer { margin-left: auto; }
+
+.usage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usage-pct {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+.meter {
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.meter span.on { min-width: 2px; }
+
 .new-chat {
-  margin-left: auto;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -328,6 +363,9 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
 @media (max-width: 640px) {
   .empty-title { font-size: 1.4rem; }
   .question { max-width: 100%; }
+  .bar { height: auto; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+  .usage { order: 4; flex-basis: 100%; margin-left: 0; }
+  .new-chat { margin-left: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

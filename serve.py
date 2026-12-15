@@ -14,7 +14,8 @@ gateway key is read the same way as the other scripts, and is never sent
 back to the caller.
 
 GET /health reports whether the Qdrant collection is there. It does not
-call the gateway.
+call the gateway. GET /usage returns the account's uncached tokens since
+UTC midnight and the daily cap. It does not call the gateway.
 
 POST /ask takes {"messages": [{"role": "user"|"assistant", "content": "..."}]}.
 The last message has to be from the user. A short call reads the thread
@@ -42,6 +43,7 @@ from pathlib import Path
 import psycopg
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from answer_far import (ANSWER_TOKENS, ASK_MODEL, MODELS, Chat, Stop, Unreachable,
@@ -523,6 +525,22 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.get("/usage")
+def usage(authorization: str | None = Header(default=None),
+          x_far_user: str | None = Header(default=None)):
+    """Today's uncached tokens for this account, and the cap."""
+    ready = app.state.ready
+    if not allowed(authorization, ready["secret"]):
+        raise HTTPException(status_code=401, detail="unauthorized")
+    user_id = account_of(x_far_user)
+    try:
+        with psycopg.connect(ready["database"]) as conn:
+            tokens = spent_today(conn, user_id)
+    except psycopg.Error as problem:
+        raise HTTPException(status_code=503, detail="The usage record could not be reached.") from problem
+    return {"tokens": tokens, "limit": ready["limit"]}
+
+
 @app.get("/health")
 def health():
     ready = app.state.ready
@@ -589,6 +607,7 @@ def ask(body: Ask, authorization: str | None = Header(default=None),
     blocked = False
     failure = None
     payload = None
+    spent = 0
     try:
         conn = psycopg.connect(ready["database"])
     except psycopg.Error as problem:
@@ -596,7 +615,8 @@ def ask(body: Ask, authorization: str | None = Header(default=None),
     try:
         with conn.transaction():
             lock_account(conn, user_id)
-            if spent_today(conn, user_id) >= ready["limit"]:
+            spent = spent_today(conn, user_id)
+            if spent >= ready["limit"]:
                 insert_turn(conn, user_id, "capped", question, "", None, False, "capped")
                 blocked = True
             else:
@@ -608,14 +628,18 @@ def ask(body: Ask, authorization: str | None = Header(default=None),
                     insert_calls(conn, turn_id, calls)
                 if status == "ok" and chunks:
                     insert_shown(conn, turn_id, chunks, payload["citations"])
+                spent = spent_today(conn, user_id)
     except psycopg.Error as problem:
         raise HTTPException(status_code=503, detail="The usage record could not be reached.") from problem
     finally:
         conn.close()
+    recorded = {"tokens": spent, "limit": ready["limit"]}
     if blocked:
-        raise HTTPException(status_code=429, detail=CAP_MESSAGE)
+        return JSONResponse(status_code=429, content={"detail": CAP_MESSAGE, **recorded})
     if failure is not None:
-        raise HTTPException(status_code=502, detail=str(failure)) from failure
+        return JSONResponse(status_code=502, content={"detail": str(failure), **recorded})
+    payload["tokens"] = spent
+    payload["limit"] = ready["limit"]
     return payload
 
 

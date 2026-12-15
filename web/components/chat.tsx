@@ -18,6 +18,23 @@ type Message = {
   refused?: boolean;
 };
 
+type Usage = { tokens: number; limit: number };
+
+function usageOf(payload: { tokens?: unknown; limit?: unknown }): Usage | null {
+  if (typeof payload.tokens !== "number" || typeof payload.limit !== "number" || payload.limit < 1) return null;
+  return { tokens: payload.tokens, limit: payload.limit };
+}
+
+function countOf(value: number) {
+  return value.toLocaleString("en-US");
+}
+
+function percentOf(usage: Usage) {
+  const share = Math.min(100, (usage.tokens / usage.limit) * 100);
+  if (usage.tokens > 0 && share < 1) return "<1%";
+  return `${Math.round(share)}%`;
+}
+
 const CITE = /(\[\d+\])/g;
 
 const STARTERS = [
@@ -60,6 +77,7 @@ export function Chat({ account }: { account: ReactNode }) {
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [usage, setUsage] = useState<Usage | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const sources = useRef<Record<number, HTMLDetailsElement | null>>({});
@@ -67,6 +85,20 @@ export function Chat({ account }: { account: ReactNode }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [messages, pending, error]);
+
+  useEffect(() => {
+    let gone = false;
+    fetch("/api/usage", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((payload) => {
+        const next = usageOf(payload);
+        if (!gone && next) setUsage(next);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   function resize(element: HTMLTextAreaElement) {
     element.style.height = "0px";
@@ -101,6 +133,8 @@ export function Chat({ account }: { account: ReactNode }) {
         }),
       });
       const payload = await response.json().catch(() => ({}));
+      const recorded = usageOf(payload);
+      if (recorded) setUsage(recorded);
       if (!response.ok) {
         setMessages(messages);
         setDraft(content);
@@ -135,6 +169,20 @@ export function Chat({ account }: { account: ReactNode }) {
           <img src="/farcompass.svg" alt="" width={28} height={28} />
           FARCompass
         </p>
+        {usage ? (
+          <p
+            className="usage"
+            aria-label={`${countOf(usage.tokens)} of ${countOf(usage.limit)} tokens today, ${percentOf(usage)}`}
+          >
+            <span className="meter" aria-hidden="true">
+              <span className={usage.tokens > 0 ? "on" : ""} style={{ width: `${Math.min(100, (usage.tokens / usage.limit) * 100)}%` }} />
+            </span>
+            <span>{countOf(usage.tokens)} of {countOf(usage.limit)}</span>
+            <span className="usage-pct">{percentOf(usage)}</span>
+          </p>
+        ) : (
+          <span className="usage-spacer" />
+        )}
         <button
           type="button"
           className="new-chat"
