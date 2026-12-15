@@ -175,7 +175,12 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
   background: var(--canvas);
 }
 
-.gate-line { margin: 0 0 8px; color: var(--muted); }
+.gate-line {
+  margin: 0;
+  max-width: 26rem;
+  color: var(--muted);
+  text-align: center;
+}
 
 .thread {
   flex: 1;

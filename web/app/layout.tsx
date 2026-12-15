@@ -15,7 +15,7 @@ const text = Literata({
 
 export const metadata: Metadata = {
   title: "FARCompass",
-  description: "Ask a question about the Federal Acquisition Regulation. The answer cites the paragraph it comes from.",
+  description: "Answers questions about the Federal Acquisition Regulation with citations.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             signIn: {
               start: {
                 title: "Sign in to FARCompass",
+                subtitle: "Sign in to ask a question.",
               },
             },
           }}
