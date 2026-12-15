@@ -12,10 +12,12 @@
 # /opt/far/app. The server pulls over HTTPS because the repo is public, so it
 # has no GitHub credential.
 #
-# This restarts far-ask only. It does not restart Qdrant and it does not run
-# index_qdrant.py. Copying a changed unit file or Caddyfile into /etc is still
-# done by hand. The chat page deploys from Vercel's GitHub connection, with
-# the project root set to web/. This workflow does not call Vercel.
+# This starts Postgres if its container is not already up, then restarts
+# far-ask. It does not restart Qdrant and it does not run index_qdrant.py.
+# Copying a changed unit file or Caddyfile into /etc is still done by hand.
+# The chat page deploys from Vercel's GitHub connection, with the project
+# root set to web/. This workflow does not call Vercel. The database password
+# stays in /opt/far/app/.env. This file does not copy it.
 #
 # The box needs curl so the health check below can run.
 
@@ -55,6 +57,19 @@ jobs:
           ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
           set -eu
           sudo -u far git -C /opt/far/app pull --ff-only origin main
+          sudo -u far -H bash -lc 'cd /opt/far/app && docker compose up -d postgres'
+          ready=0
+          for _ in $(seq 1 30); do
+            if sudo -u far -H bash -lc 'cd /opt/far/app && docker compose exec -T postgres pg_isready -U far -d far'; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "postgres did not become ready" >&2
+            exit 1
+          fi
           sudo -n systemctl restart far-ask
           for _ in $(seq 1 24); do
             if curl -fsS http://127.0.0.1:8000/health; then
