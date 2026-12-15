@@ -56,11 +56,11 @@ jobs:
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
           ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
           set -eu
-          sudo -u far git -C /opt/far/app pull --ff-only origin main
-          sudo -u far -H bash -lc 'cd /opt/far/app && docker compose up -d postgres'
+          sudo -u far git -C /opt/far/app pull --ff-only origin main </dev/null
+          sudo -u far -H bash -lc 'cd /opt/far/app && docker compose up -d postgres' </dev/null
           ready=0
           for _ in $(seq 1 30); do
-            if sudo -u far -H bash -lc 'cd /opt/far/app && docker compose exec -T postgres pg_isready -U far -d far'; then
+            if sudo -u far -H bash -lc 'cd /opt/far/app && docker compose exec -T postgres pg_isready -U far -d far' </dev/null; then
               ready=1
               break
             fi
@@ -72,7 +72,7 @@ jobs:
           fi
           sudo -n systemctl restart far-ask
           for _ in $(seq 1 24); do
-            if curl -fsS http://127.0.0.1:8000/health; then
+            if curl -fsS http://127.0.0.1:8000/health </dev/null; then
               exit 0
             fi
             sleep 5
