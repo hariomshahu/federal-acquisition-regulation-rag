@@ -83,6 +83,7 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
 .usage-spacer { margin-left: auto; }
 
 .usage {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -92,6 +93,41 @@ button:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-vis
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  cursor: help;
+}
+
+.usage:focus { outline: none; }
+
+.usage:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.usage-note {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 3;
+  width: min(260px, calc(100vw - 32px));
+  padding: 10px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: left;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  visibility: hidden;
+}
+
+.usage:hover .usage-note,
+.usage:focus .usage-note,
+.usage:focus-visible .usage-note {
+  visibility: visible;
 }
 
 .usage-pct {

@@ -172,6 +172,8 @@ export function Chat({ account }: { account: ReactNode }) {
         {usage ? (
           <p
             className="usage"
+            tabIndex={0}
+            aria-describedby="usage-note"
             aria-label={`${countOf(usage.tokens)} of ${countOf(usage.limit)} tokens today, ${percentOf(usage)}`}
           >
             <span className="meter" aria-hidden="true">
@@ -179,6 +181,9 @@ export function Chat({ account }: { account: ReactNode }) {
             </span>
             <span>{countOf(usage.tokens)} of {countOf(usage.limit)}</span>
             <span className="usage-pct">{percentOf(usage)}</span>
+            <span className="usage-note" id="usage-note" role="tooltip">
+              Tokens since midnight UTC. Each new question adds the router call and the answer call, counting tokens in plus tokens out. A cached reply is kept and not added. The percentage is this total divided by the daily cap.
+            </span>
           </p>
         ) : (
           <span className="usage-spacer" />
